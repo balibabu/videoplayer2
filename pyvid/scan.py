@@ -57,7 +57,7 @@ def parse_title(stem: str) -> tuple[str, str | None, int | None]:
     title = stem[:cut] if cut >= 2 else stem
     title = re.sub(r"[\._]+", " ", title)
     title = re.sub(r"\s*[\[\(]\s*[\]\)]", "", title)
-    title = re.sub(r"\s+", " ", title).strip(" -_")
+    title = re.sub(r"\s+", " ", title).strip(" -_([{{")
     return title or stem, episode, year
 
 
@@ -165,7 +165,7 @@ class Library:
     def rescan(self, folders: list[dict[str, Any]]) -> dict[str, int]:
         found: dict[str, Video] = {}
         sidecars: dict[str, list[tuple[Path, str]]] = {}
-        sub_files: dict[str, list[Path]] = {}
+        sub_files: dict[str, dict[str, Path]] = {}
         for folder in folders:
             root = folder.get("path")
             if not root:
@@ -186,7 +186,8 @@ class Library:
                         if video:
                             found[video.id] = video
                     elif ext in SUBTITLE_EXTS:
-                        sub_files.setdefault(dirpath.as_posix().lower(), []).append(path)
+                        bucket = sub_files.setdefault(dirpath.as_posix().lower(), {})
+                        bucket[os.path.normcase(str(path))] = path
         for video in found.values():
             parent = video.path.parent
             keys = [parent.as_posix().lower()]
@@ -194,7 +195,7 @@ class Library:
             keys.append((parent / video.path.stem).as_posix().lower())
             candidates: list[Path] = []
             for key in keys:
-                candidates.extend(sub_files.get(key, []))
+                candidates.extend(sub_files.get(key, {}).values())
             sidecars[video.id] = sidecar_matches(video, candidates)
         with self.lock:
             previous = set(self.videos)
