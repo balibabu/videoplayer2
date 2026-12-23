@@ -114,7 +114,7 @@ export function openSettings() {
       switchControl("Resume where you left off", server.resume, (value) => updateServer({ resume: value }), "Saved per video, even across browsers"),
       selectControl("Transcode quality", server.quality, [["original", "Source resolution"], ["1080", "1080p"], ["720", "720p"], ["480", "480p"]], (value) => updateServer({ quality: value }), "Only used when a video must be converted"),
       switchControl("Hardware encoding", server.prefer_hw, (value) => updateServer({ prefer_hw: value }), info.hw_encoder ? `Using ${info.hw_encoder} when available` : "No hardware encoder detected; software x264 is used"),
-      switchControl("Show “Up next” sidebar", server.sidebar, (value) => updateServer({ sidebar: value })),
+      switchControl("Show “Up next” sidebar", server.sidebar, (value) => { updateLocal({ sidebar: value }); updateServer({ sidebar: value }); }),
     ),
     h("div", { class: "settings-group" }, h("h3", {}, "Subtitles"),
       langs,

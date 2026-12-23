@@ -64,7 +64,7 @@ export class PlayerView {
       renderCenter(this);
       return;
     }
-    this.refs.el.classList.toggle("sidebar-closed", !settings.server.sidebar);
+    this.refs.el.classList.toggle("sidebar-closed", !this.sidebarWanted());
     renderTitle(this);
     this.bindVideo();
     this.bindActivity();
@@ -464,6 +464,10 @@ export class PlayerView {
     else this.video.requestPictureInPicture().catch((error) => toast(error.message, { type: "error" }));
   }
 
+  sidebarWanted() {
+    return settings.local.sidebar ?? Boolean(settings.server.sidebar);
+  }
+
   toggleSidebar(force) {
     const closed = force === false ? true : force === true ? false : !this.refs.el.classList.contains("sidebar-closed");
     this.refs.el.classList.toggle("sidebar-closed", closed);
@@ -784,6 +788,7 @@ export class PlayerView {
   applySettings() {
     if (!this.refs) return;
     this.refs.el.classList.toggle("native-subs", settings.server.subtitle_render !== "custom");
+    this.refs.el.classList.toggle("sidebar-closed", !this.sidebarWanted());
     if (this.currentSub) selectSubtitle(this, this.currentSub, true);
     if (settings.local.speed !== this.video.playbackRate) this.video.playbackRate = settings.local.speed;
   }

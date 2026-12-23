@@ -214,6 +214,26 @@ if (afterToggle) {
   await page.locator(".pbar.top button[aria-label='Toggle sidebar']").click();
   await wait(400);
 }
+const stageWidth = () => page.locator(".stage").evaluate((el) => Math.round(el.getBoundingClientRect().width));
+if (!(await page.locator(".player").evaluate((el) => el.classList.contains("sidebar-closed")))) {
+  await page.locator(".pbar.top button[aria-label='Toggle sidebar']").click();
+  await wait(400);
+}
+await page.locator(".pbar.top button[aria-label='Settings']").click();
+await wait(300);
+const sidebarSwitch = page.locator(".modal .setting", { hasText: "Up next" }).locator("input");
+await sidebarSwitch.uncheck();
+await wait(500);
+const closedLive = await page.locator(".player").evaluate((el) => el.classList.contains("sidebar-closed"));
+check(closedLive && (await stageWidth()) === 1440, `switch off closes the sidebar live and the stage fills the screen (${await stageWidth()}px)`);
+await sidebarSwitch.check();
+await wait(500);
+const openLive = await page.locator(".player").evaluate((el) => el.classList.contains("sidebar-closed"));
+check(!openLive && (await stageWidth()) === 1100, `switch on reopens it (${await stageWidth()}px)`);
+await page.locator(".modal .icon-btn").click();
+await wait(200);
+await page.locator(".pbar.top button[aria-label='Toggle sidebar']").click();
+await wait(400);
 await page.screenshot({ path: SHOTS + "/player-sidebar.png" });
 await page.keyboard.press("f");
 await wait(500);

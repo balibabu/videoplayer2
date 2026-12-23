@@ -188,6 +188,31 @@ check(Boolean(document.querySelector(".modal .shortcuts")), "shortcuts modal via
 document.querySelector(".modal .icon-btn").click();
 await sleep(100);
 
+console.log("[sidebar setting applies live]");
+const playerEl = document.querySelector(".player");
+const localSettings = () => JSON.parse(window.localStorage.getItem("pyvid.local"));
+check(!playerEl.classList.contains("sidebar-closed"), "sidebar open by default");
+document.querySelector(".pbar.top button[aria-label='Settings']").click();
+await sleep(100);
+const sidebarSwitch = [...document.querySelectorAll(".modal .setting")].find((row) => row.textContent.includes("Up next")).querySelector("input");
+const flip = async (value) => {
+  sidebarSwitch.checked = value;
+  sidebarSwitch.dispatchEvent(new window.Event("change", { bubbles: true }));
+  await sleep(700);
+};
+await flip(false);
+check(playerEl.classList.contains("sidebar-closed") && localSettings().sidebar === false, "turning the switch off closes the sidebar immediately");
+await flip(true);
+check(!playerEl.classList.contains("sidebar-closed") && localSettings().sidebar === true, "turning it back on reopens the sidebar");
+document.querySelector(".modal .icon-btn").click();
+await sleep(100);
+document.querySelector(".pbar.top button[aria-label='Toggle sidebar']").click();
+await sleep(50);
+check(playerEl.classList.contains("sidebar-closed") && localSettings().sidebar === false, "top-bar toggle button remembers its state");
+document.querySelector(".pbar.top button[aria-label='Toggle sidebar']").click();
+await sleep(50);
+check(!playerEl.classList.contains("sidebar-closed"), "top-bar toggle reopens it");
+
 console.log("[player transcode]");
 window.location.hash = `#/play/${ogv.id}`;
 await sleep(50);
