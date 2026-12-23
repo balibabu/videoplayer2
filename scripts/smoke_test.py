@@ -213,7 +213,7 @@ def main() -> int:
 
     print("\n[folders]")
     code, _h, result = request(base, "POST", "/api/folders", {"path": "samples/Series"})
-    check(code == 200 and result["count"] == 9, "adding nested folder keeps unique count")
+    check(code == 200 and result["count"] == len(videos), f"adding nested folder keeps unique count ({result['count']})")
     code, _h, result = request(base, "POST", "/api/folders", {"path": "/definitely/not/here"})
     check(code == 400, "invalid folder rejected")
 

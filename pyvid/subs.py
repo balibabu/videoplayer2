@@ -151,7 +151,7 @@ class SubtitleService:
             result.append(Track(f"emb-{index}", "embedded", lang, "", stream.get("codec"), None, bitmap, bool(stream.get("default")), f"/api/videos/{video.id}/subtitles/emb-{index}/file.vtt", f"Embedded track {index + 1}", stream.get("title") or ""))
         for track in result:
             track.label = _build_label(track.lang, track.extras, used)
-        result.sort(key=lambda t: (t.bitmap, t.kind != "sidecar", t.kind != "uploaded", natural_key(t.source)))
+        result.sort(key=lambda t: (t.bitmap, not t.default, t.kind != "sidecar", t.kind != "uploaded", natural_key(t.source)))
         return result
 
     def vtt_path(self, video: Video, track: Track) -> Path | None:

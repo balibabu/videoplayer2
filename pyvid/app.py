@@ -213,7 +213,7 @@ def create_app(ctx: Context) -> FastAPI:
         data["folder_count"] = len(library.folder_videos(video))
         return data
 
-    @app.post("/api/videos/{video_id}/probe")
+    @app.get("/api/videos/{video_id}/probe")
     async def probe_video(video_id: str):
         video = require_video(video_id)
         return await run_in_threadpool(prober.ensure, video)
