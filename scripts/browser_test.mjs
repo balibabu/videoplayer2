@@ -6,6 +6,8 @@ const require = createRequire(SANDBOX + "/package.json");
 const { chromium } = require("playwright");
 const BASE = process.env.BASE || "http://127.0.0.1:8765";
 const SHOTS = process.env.SHOTS || "/tmp/pyvid-shots";
+const creds = process.env.PYVID_USERNAME ? { username: process.env.PYVID_USERNAME, password: process.env.PYVID_PASSWORD || "" } : undefined;
+const api = (path) => fetch(BASE + path, { headers: creds ? { Authorization: "Basic " + Buffer.from(`${creds.username}:${creds.password}`).toString("base64") } : {} });
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const failures = [];
@@ -15,7 +17,7 @@ const check = (condition, message) => {
 };
 
 const browser = await chromium.launch({ args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--disable-gpu"] });
-const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, httpCredentials: creds });
 const page = await context.newPage();
 const consoleErrors = [];
 page.on("pageerror", (error) => consoleErrors.push("pageerror: " + error.message));
@@ -23,7 +25,7 @@ page.on("console", (message) => {
   if (message.type() === "error") consoleErrors.push("console.error: " + message.text());
 });
 
-const library = await (await fetch(BASE + "/api/library")).json();
+const library = await (await api("/api/library")).json();
 const byName = (prefix) => library.videos.find((video) => video.name.startsWith(prefix));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const videoState = () => page.evaluate(() => {
@@ -185,9 +187,9 @@ await page.keyboard.press("f");
 
 console.log("[progress]");
 await wait(1000);
-const progress = await (await fetch(BASE + `/api/videos/${byName("Big Buck Bunny (2008).mp4").id}/progress`)).json();
+const progress = await (await api(`/api/videos/${byName("Big Buck Bunny (2008).mp4").id}/progress`)).json();
 check(progress.t > 200, `progress saved after seeking (${progress.t.toFixed(1)}s)`);
-const shortProgress = await (await fetch(BASE + `/api/videos/${byName("Great Show S01E02").id}/progress`)).json();
+const shortProgress = await (await api(`/api/videos/${byName("Great Show S01E02").id}/progress`)).json();
 check(shortProgress.t === 0, `short clips under 30s are not bookmarked (${shortProgress.t})`);
 await page.evaluate(() => { location.hash = "#/"; });
 await wait(1000);

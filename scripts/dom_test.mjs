@@ -8,6 +8,7 @@ const { JSDOM, VirtualConsole } = require("jsdom");
 const ROOT = "/home/nanobotuser/timeline/12_dec/player/pyvid/static";
 const BASE = process.env.BASE || "http://127.0.0.1:8765";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const authHeaders = process.env.PYVID_USERNAME ? { Authorization: "Basic " + Buffer.from(`${process.env.PYVID_USERNAME}:${process.env.PYVID_PASSWORD || ""}`).toString("base64") } : {};
 const failures = [];
 const check = (condition, message) => {
   console.log(`  ${condition ? "ok  " : "FAIL"} ${message}`);
@@ -34,7 +35,7 @@ window.fetch = async (input, init) => {
   const url = new URL(typeof input === "string" ? input : input.url, BASE);
   const started = Date.now();
   try {
-    return await fetch(url, init);
+    return await fetch(url, { ...init, headers: { ...authHeaders, ...(init?.headers || {}) } });
   } finally {
     if (/probe|storyboard|stream/.test(url.pathname) && process.env.FETCH_DEBUG) console.log(`      fetch ${Date.now() - started}ms ${url.pathname}`);
   }
@@ -54,7 +55,7 @@ window.eval(hls);
 window.eval(bundle);
 await sleep(600);
 
-const library = await (await fetch(BASE + "/api/library")).json();
+const library = await (await fetch(BASE + "/api/library", { headers: authHeaders })).json();
 const total = library.videos.length;
 console.log(`[library] server has ${total} videos`);
 check(document.querySelectorAll(".card").length >= total, `rendered ${document.querySelectorAll(".card").length} cards`);

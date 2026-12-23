@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -12,6 +14,9 @@ FULL = {"h264": True, "hevc": True, "vp8": True, "vp9": True, "av1": True, "aac"
 CHROME_LINUX = {**FULL, "hevc": False, "ac3": False}
 
 failures: list[str] = []
+AUTH = {}
+if os.environ.get("PYVID_USERNAME"):
+    AUTH["Authorization"] = "Basic " + base64.b64encode(f"{os.environ['PYVID_USERNAME']}:{os.environ.get('PYVID_PASSWORD', '')}".encode()).decode()
 
 
 def check(condition: bool, message: str) -> None:
@@ -22,7 +27,7 @@ def check(condition: bool, message: str) -> None:
 
 def request(base: str, method: str, path: str, body: dict | bytes | None = None, headers: dict | None = None, raw: bool = False):
     data = None
-    hdrs = dict(headers or {})
+    hdrs = {**AUTH, **dict(headers or {})}
     if isinstance(body, dict):
         data = json.dumps(body).encode()
         hdrs["Content-Type"] = "application/json"
@@ -212,7 +217,7 @@ def main() -> int:
     check(all(t["id"] != uploaded["id"] for t in tracks), "uploaded subtitle deleted")
 
     print("\n[folders]")
-    code, _h, result = request(base, "POST", "/api/folders", {"path": "samples/Series"})
+    code, _h, result = request(base, "POST", "/api/folders", {"path": str(Path("samples/Series").resolve())})
     check(code == 200 and result["count"] == len(videos), f"adding nested folder keeps unique count ({result['count']})")
     code, _h, result = request(base, "POST", "/api/folders", {"path": "/definitely/not/here"})
     check(code == 400, "invalid folder rejected")
