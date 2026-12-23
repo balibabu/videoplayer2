@@ -258,7 +258,7 @@ class Prober:
                 raise ValueError("no decodable video")
             times, interval = self._board_plan(duration)
             frames = grab_frames(video.path, times, info.get("video_stream"))
-            usable = [(t, f) for t, f in zip(times, frames) if f is not None]
+            usable = [(t, f) for t, f in zip(times, frames, strict=False) if f is not None]
             if not usable:
                 raise ValueError("no frames")
             rows = (len(usable) + BOARD_COLS - 1) // BOARD_COLS

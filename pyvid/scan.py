@@ -57,7 +57,7 @@ def parse_title(stem: str) -> tuple[str, str | None, int | None]:
     title = stem[:cut] if cut >= 2 else stem
     title = re.sub(r"[\._]+", " ", title)
     title = re.sub(r"\s*[\[\(]\s*[\]\)]", "", title)
-    title = re.sub(r"\s+", " ", title).strip(" -_([{{")
+    title = re.sub(r"\s+", " ", title).strip(" -_([{")
     return title or stem, episode, year
 
 

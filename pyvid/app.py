@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
@@ -21,7 +21,7 @@ from .httprange import file_response
 from .probe import Prober
 from .scan import Library, Video
 from .streams import StreamManager
-from .subs import SubtitleService, Track
+from .subs import SubtitleService
 
 STATIC_DIR = Path(__file__).parent / "static"
 QUALITIES = {"original", "2160", "1440", "1080", "720", "480", "360"}
@@ -287,7 +287,7 @@ def create_app(ctx: Context) -> FastAPI:
         try:
             session = await run_in_threadpool(manager.create, video, probe, plan, start, audio, quality, encoder, burn_source, burn_index)
         except RuntimeError as exc:
-            raise HTTPException(503, str(exc))
+            raise HTTPException(503, str(exc)) from None
         data = session.to_dict()
         data["mode"] = "hls"
         data["url"] = f"/stream/{session.sid}/master.m3u8"
@@ -331,9 +331,9 @@ def create_app(ctx: Context) -> FastAPI:
         try:
             await run_in_threadpool(subs.upload, video, filename, raw, library.sidecar_list(video_id))
         except ValueError as exc:
-            raise HTTPException(400, str(exc))
+            raise HTTPException(400, str(exc)) from None
         except Exception as exc:
-            raise HTTPException(422, f"Could not convert subtitle: {exc}")
+            raise HTTPException(422, f"Could not convert subtitle: {exc}") from None
         probe = await run_in_threadpool(prober.ensure, video)
         tracks = await run_in_threadpool(subs.tracks, video, probe, library.sidecar_list(video_id))
         return [t.to_dict() for t in tracks]
@@ -360,7 +360,7 @@ def create_app(ctx: Context) -> FastAPI:
         try:
             path = await run_in_threadpool(subs.vtt_path, video, track)
         except Exception as exc:
-            raise HTTPException(422, f"Could not convert subtitle: {exc}")
+            raise HTTPException(422, f"Could not convert subtitle: {exc}") from None
         if path is None:
             raise HTTPException(422, "Subtitle could not be converted")
         return FileResponse(path, media_type="text/vtt", headers={"Cache-Control": "no-cache"})
