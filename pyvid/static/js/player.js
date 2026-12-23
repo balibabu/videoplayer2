@@ -86,6 +86,7 @@ export class PlayerView {
     this.cancelUpNext();
     this.teardownStream(true);
     this.closeAudio();
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     this.unsubscribe();
     for (const fn of this.cleanup) fn();
     closeMenu();
@@ -449,12 +450,12 @@ export class PlayerView {
   }
 
   isFullscreen() {
-    return Boolean(this.refs && document.fullscreenElement === this.refs.el);
+    return Boolean(this.refs && document.fullscreenElement);
   }
 
   toggleFullscreen() {
     if (this.isFullscreen()) document.exitFullscreen();
-    else if (this.refs.el.requestFullscreen) this.refs.el.requestFullscreen();
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
   }
 
   togglePip() {

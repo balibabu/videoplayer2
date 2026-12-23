@@ -248,6 +248,44 @@ const afterSettings = await page.evaluate(() => ({ modal: Boolean(document.query
 check(!afterSettings.modal && afterSettings.paused !== pausedBefore, `space after closing settings toggles play instead of reopening it (${JSON.stringify(afterSettings)})`);
 await page.keyboard.press("Space");
 
+console.log("[overlays in fullscreen]");
+await page.keyboard.press("f");
+await wait(500);
+check(await page.evaluate(() => document.fullscreenElement === document.documentElement), "F fullscreens the document root");
+const painted = (selector) => page.evaluate((selector) => {
+  const el = document.querySelector(selector);
+  if (!el) return { missing: true };
+  const rect = el.getBoundingClientRect();
+  const top = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  return { inside: Boolean(top && el.contains(top)), top: top && String(top.className) };
+}, selector);
+await page.locator(".pbar.top button[aria-label='Settings']").click();
+await wait(400);
+let overlay = await painted(".modal");
+check(overlay.inside, `settings dialog is painted above the fullscreen player (${JSON.stringify(overlay)})`);
+await page.screenshot({ path: SHOTS + "/fullscreen-settings.png" });
+await page.locator(".modal .icon-btn").click();
+await wait(200);
+await page.locator(".pbar.top button[aria-label='Keyboard shortcuts (?)']").click();
+await wait(300);
+overlay = await painted(".modal .shortcuts");
+check(overlay.inside, `shortcuts dialog is painted above the fullscreen player (${JSON.stringify(overlay)})`);
+await page.locator(".modal .icon-btn").click();
+await wait(200);
+await page.locator(".pbar.top button[aria-label^='Subtitles']").click();
+await wait(300);
+overlay = await painted(".menu");
+check(overlay.inside, `menus are painted above the fullscreen player (${JSON.stringify(overlay)})`);
+await page.locator(".pbar.top .title").click();
+await page.keyboard.press(">");
+await wait(300);
+overlay = await painted(".toast");
+check(overlay.inside, `toasts are painted above the fullscreen player (${JSON.stringify(overlay)})`);
+await page.keyboard.press("<");
+await page.keyboard.press("f");
+await wait(500);
+check(await page.evaluate(() => !document.fullscreenElement), "F leaves fullscreen");
+
 console.log("[progress]");
 await wait(1000);
 const progress = await (await api(`/api/videos/${byName("Big Buck Bunny (2008).mp4").id}/progress`)).json();
@@ -270,6 +308,15 @@ check(srcBefore !== srcAfter && /thumb\?v=\d+-\d+$/.test(srcAfter), `thumbnail u
 const regenerated = await page.evaluate(() => [...document.querySelectorAll(".card img")].filter((img) => img.complete && img.naturalWidth > 0).length);
 check(regenerated >= 10, `${regenerated} thumbnails regenerated and loaded`);
 await page.screenshot({ path: SHOTS + "/library-refreshed.png" });
+
+console.log("[fullscreen teardown]");
+await openVideo(byName("Native Clip").id);
+await page.keyboard.press("f");
+await wait(500);
+check(await page.evaluate(() => Boolean(document.fullscreenElement)), "fullscreen before leaving the player");
+await page.evaluate(() => { location.hash = "#/"; });
+await wait(800);
+check(await page.evaluate(() => !document.fullscreenElement), "leaving the player exits fullscreen");
 
 const realErrors = consoleErrors.filter((error) => !/favicon|ERR_ABORTED|net::ERR/.test(error));
 check(realErrors.length === 0, `no browser console errors (${realErrors.length})`);
