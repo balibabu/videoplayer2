@@ -1,5 +1,5 @@
 import { api, capabilities, hlsSupported, nativeHls } from "./api.js";
-import { h, clamp, fmtTime, local } from "./dom.js";
+import { h, clamp, fmtTime, MAX_VOLUME } from "./dom.js";
 import { toast, closeMenu } from "./ui.js";
 import { settings, subscribe, updateLocal } from "./settings.js";
 import { buildControls, updateControls, renderSidebar, renderTitle, renderCenter } from "./controls.js";
@@ -38,8 +38,11 @@ export class PlayerView {
     this.pendingSeek = null;
     this.refs = null;
     this.upnextTimer = null;
-    this.lastVolume = local.get("volume", 1) || 0.5;
-    this.video.volume = settings.local.muted ? 0 : settings.local.volume;
+    this.hudTimer = null;
+    this.lastVolume = clamp(settings.local.volume || 0.5, 0, MAX_VOLUME);
+    this.audio = null;
+    this.boostWarned = false;
+    this.video.volume = Math.min(1, this.lastVolume);
     this.video.muted = Boolean(settings.local.muted);
     this.video.playbackRate = settings.local.speed || 1;
     this.unsubscribe = subscribe(() => this.applySettings());
@@ -50,6 +53,7 @@ export class PlayerView {
   async open() {
     document.body.classList.add("mode-player");
     this.refs = buildControls(this);
+    this.applyVolume();
     try {
       this.detail = await api.get(`/api/videos/${this.id}`);
       if (this.destroyed) return;
@@ -78,8 +82,10 @@ export class PlayerView {
   destroy() {
     this.destroyed = true;
     for (const key of Object.keys(this.timers)) this.stopTimer(key);
+    clearTimeout(this.hudTimer);
     this.cancelUpNext();
     this.teardownStream(true);
+    this.closeAudio();
     this.unsubscribe();
     for (const fn of this.cleanup) fn();
     closeMenu();
@@ -342,18 +348,80 @@ export class PlayerView {
     else this.video.pause();
   }
 
-  setVolume(value, persist = false) {
+  volumeLevel() {
+    return this.lastVolume;
+  }
+
+  setVolume(value, { persist = false, hud = false } = {}) {
+    const level = Math.round(clamp(value, 0, MAX_VOLUME) * 100) / 100;
+    this.lastVolume = level;
     this.video.muted = false;
-    this.video.volume = clamp(value, 0, 1);
-    if (value > 0) this.lastVolume = value;
-    if (persist || value > 0) updateLocal({ volume: this.lastVolume, muted: this.video.muted });
+    this.applyVolume();
+    if (persist || level > 0) updateLocal({ volume: level, muted: this.video.muted });
+    if (level > 1 && !this.boostWarned) {
+      this.boostWarned = true;
+      toast("Volume boosted above 100%; loud passages may distort", { duration: 3000 });
+    }
+    if (hud) this.showHud(`Volume ${Math.round(level * 100)}%`);
     updateControls(this);
   }
 
+  applyVolume() {
+    const level = this.lastVolume;
+    const target = Math.min(1, level);
+    if (this.video.volume !== target) this.video.volume = target;
+    if (level > 1 && this.activationKnown()) this.ensureAudio();
+    if (this.audio) {
+      this.audio.gain.gain.value = level > 1 ? level : 1;
+      this.wakeAudio();
+    }
+  }
+
+  activationKnown() {
+    const activation = navigator.userActivation;
+    return !activation || activation.hasBeenActive;
+  }
+
+  ensureAudio() {
+    if (this.audio) return this.audio;
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return null;
+    try {
+      const ctx = new Context();
+      const gain = ctx.createGain();
+      ctx.createMediaElementSource(this.video).connect(gain);
+      gain.connect(ctx.destination);
+      this.audio = { ctx, gain };
+    } catch {
+      this.audio = null;
+    }
+    return this.audio;
+  }
+
+  wakeAudio() {
+    const ctx = this.audio && this.audio.ctx;
+    if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+  }
+
+  closeAudio() {
+    if (!this.audio) return;
+    this.audio.ctx.close().catch(() => {});
+    this.audio = null;
+  }
+
+  showHud(text) {
+    if (!this.refs) return;
+    this.refs.hud.textContent = text;
+    this.refs.hud.classList.add("show");
+    clearTimeout(this.hudTimer);
+    this.hudTimer = setTimeout(() => this.refs && this.refs.hud.classList.remove("show"), 1000);
+  }
+
   toggleMute() {
-    if (this.video.muted || this.video.volume === 0) {
+    if (this.video.muted || this.lastVolume === 0) {
+      if (this.lastVolume === 0) this.lastVolume = 0.5;
       this.video.muted = false;
-      this.video.volume = this.lastVolume || 0.5;
+      this.applyVolume();
     } else {
       this.video.muted = true;
     }
@@ -565,6 +633,7 @@ export class PlayerView {
       renderCenter(this);
       updateControls(this);
       this.wake();
+      this.wakeAudio();
     });
     video.addEventListener("pause", () => {
       if (this.centerState.kind !== "upnext" && !video.ended) {
@@ -587,7 +656,6 @@ export class PlayerView {
     video.addEventListener("seeked", () => this.saveProgress());
     video.addEventListener("ratechange", () => updateControls(this));
     video.addEventListener("volumechange", () => {
-      if (!video.muted && video.volume > 0) this.lastVolume = video.volume;
       updateLocal({ muted: video.muted, volume: this.lastVolume });
       updateControls(this);
     });
@@ -626,6 +694,21 @@ export class PlayerView {
     const reset = () => this.wake();
     this.refs.el.addEventListener("mousemove", reset);
     this.refs.el.addEventListener("touchstart", reset, { passive: true });
+    const activate = () => {
+      if (this.lastVolume > 1 && !this.audio) this.applyVolume();
+      this.wakeAudio();
+    };
+    document.addEventListener("pointerdown", activate);
+    document.addEventListener("keydown", activate);
+    this.cleanup.push(() => {
+      document.removeEventListener("pointerdown", activate);
+      document.removeEventListener("keydown", activate);
+    });
+    const release = (event) => {
+      const focused = document.activeElement;
+      if (event.detail > 0 && focused && focused !== document.body && this.refs.el.contains(focused)) focused.blur();
+    };
+    this.refs.el.addEventListener("click", release, true);
     this.wake();
   }
 

@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { h, svg, clamp, fmtTime, qualityLabel, codecLabel } from "./dom.js";
+import { h, svg, clamp, fmtTime, qualityLabel, codecLabel, thumbUrl, MAX_VOLUME } from "./dom.js";
 import { openMenu, toast } from "./ui.js";
 import { settings, openSettings, openShortcuts } from "./settings.js";
 
@@ -46,8 +46,9 @@ export function buildControls(player) {
   const prevBtn = ctrl("prev", "Previous (P)", () => player.prev());
   const nextBtn = ctrl("next", "Next (N)", () => player.next());
   const volumeIcon = h("button", { class: "ctrl small", "aria-label": "Mute (M)", title: "Mute (M)", onclick: () => player.toggleMute() }, svg("volumeHigh"), h("span", { class: "hint" }, "Mute (M)"));
-  const volumeSlider = h("input", { type: "range", min: "0", max: "1", step: "0.02", value: String(settings.local.volume), "aria-label": "Volume", oninput: () => player.setVolume(Number(volumeSlider.value)), onchange: () => player.setVolume(Number(volumeSlider.value), true) });
-  const volume = h("div", { class: "volume" }, volumeIcon, volumeSlider);
+  const volumeSlider = h("input", { type: "range", min: "0", max: String(MAX_VOLUME), step: "0.05", value: String(player.volumeLevel()), "aria-label": "Volume", oninput: () => player.setVolume(Number(volumeSlider.value)), onchange: () => player.setVolume(Number(volumeSlider.value), { persist: true }) });
+  const volumeLabel = h("span", { class: "vol-label", "aria-hidden": "true" }, `${Math.round(player.volumeLevel() * 100)}%`);
+  const volume = h("div", { class: "volume" }, volumeIcon, volumeSlider, volumeLabel);
   const timeNow = h("span", {}, "0:00");
   const timeTotal = h("span", {}, "0:00");
   const time = h("div", { class: "time" }, timeNow, " / ", timeTotal);
@@ -59,11 +60,12 @@ export function buildControls(player) {
   const bottom = h("div", { class: "pbar bottom" }, seek, h("div", { class: "row", style: { flexWrap: "nowrap" } }, playBtn, prevBtn, nextBtn, volume, time, h("span", { class: "grow" }), speedBtn, subsCtrl, bottomAudioCtrl(player), pipBtn, shotBtn, fsBtn));
 
   const shield = h("div", { class: "stage-shield", onclick: (event) => { if (event.target === shield) player.togglePlay(); }, ondblclick: (event) => { if (event.target === shield) player.toggleFullscreen(); } });
-  const stage = h("div", { class: "stage" }, video, h("div", { class: "subs-layer" }, subsText), shield, center, top, bottom);
+  const hud = h("div", { class: "hud", "aria-live": "polite" });
+  const stage = h("div", { class: "stage" }, video, h("div", { class: "subs-layer" }, subsText), shield, center, hud, top, bottom);
   const el = h("div", { class: "player" }, stage, sidebar);
   player.root.append(el);
   bindSeek(player, seek, { buffered, pending, played, handle, preview, previewFrame, previewTime });
-  return { el, subsText, center, modeChip, sidebar, sidebarList, titleText, titleMeta, audioBtn, subsBtn, sidebarToggle, playBtn, prevBtn, nextBtn, volumeIcon, volumeSlider, timeNow, timeTotal, speedBtn, subsCtrl, fsBtn, seek: { el: seek, buffered, pending, played, handle, preview, previewFrame, previewTime } };
+  return { el, subsText, center, hud, modeChip, sidebar, sidebarList, titleText, titleMeta, audioBtn, subsBtn, sidebarToggle, playBtn, prevBtn, nextBtn, volumeIcon, volumeSlider, volumeLabel, volume, timeNow, timeTotal, speedBtn, subsCtrl, fsBtn, seek: { el: seek, buffered, pending, played, handle, preview, previewFrame, previewTime } };
 }
 
 function bottomAudioCtrl(player) {
@@ -156,9 +158,16 @@ export function updateControls(player) {
   refs.seek.pending.style.width = `${(1 - processedFrac) * 100}%`;
   refs.playBtn.setAttribute("aria-label", player.isPlaying() ? "Pause" : "Play");
   replaceIcon(refs.playBtn, player.isPlaying() ? "pause" : "play");
-  const muted = player.video.muted || player.video.volume === 0;
-  replaceIcon(refs.volumeIcon, muted ? "volumeMute" : player.video.volume < 0.5 ? "volumeLow" : "volumeHigh");
+  const level = player.volumeLevel();
+  const muted = player.video.muted || level === 0;
+  const boosted = level > 1 && !muted;
+  replaceIcon(refs.volumeIcon, muted ? "volumeMute" : level < 0.5 ? "volumeLow" : "volumeHigh");
   refs.volumeIcon.setAttribute("aria-label", muted ? "Unmute (M)" : "Mute (M)");
+  refs.volumeIcon.title = muted ? "Unmute (M)" : `Mute (M) · ${Math.round(level * 100)}%`;
+  refs.volume.classList.toggle("boost", boosted);
+  refs.volumeSlider.value = String(level);
+  refs.volumeSlider.title = `Volume ${Math.round(level * 100)}% (↑ ↓)`;
+  refs.volumeLabel.textContent = `${Math.round(level * 100)}%`;
   if (!refs.speedBtn.contains(document.activeElement)) refs.speedBtn.firstChild.textContent = `${player.video.playbackRate}×`;
   refs.subsCtrl.classList.toggle("on", Boolean(player.currentSub) || Boolean(player.burn));
   refs.subsBtn.classList.toggle("on", Boolean(player.currentSub) || Boolean(player.burn));
@@ -185,7 +194,7 @@ export function renderSidebar(player) {
     const duration = video.probe && video.probe.duration ? fmtTime(video.probe.duration) : "";
     refs.sidebarList.append(h("div", { class: "item" + (video.id === player.id ? " current" : ""), onclick: () => { location.hash = `#/play/${video.id}`; } },
       h("span", { class: "num" }, String(index + 1)),
-      h("img", { loading: "lazy", alt: "", src: `/api/videos/${video.id}/thumb?v=${Math.floor(video.mtime)}` }),
+      h("img", { loading: "lazy", alt: "", src: thumbUrl(video) }),
       h("div", { class: "meta" }, h("b", {}, video.episode || video.title), h("small", {}, video.episode ? video.title : (video.probe ? qualityLabel(video.probe) : ""), video.probe && video.probe.duration ? ` · ${duration}` : ""))));
   });
   const active = refs.sidebarList.children[current];
@@ -226,7 +235,7 @@ export function renderCenter(player) {
   } else if (state.kind === "upnext") {
     const next = state.next;
     refs.center.append(h("div", { class: "upnext" },
-      next ? h("img", { src: `/api/videos/${next.id}/thumb?v=${Math.floor(next.mtime)}`, alt: "" }) : null,
+      next ? h("img", { src: thumbUrl(next), alt: "" }) : null,
       h("div", { class: "text" }, h("small", {}, "Up next"), h("b", {}, next ? (next.episode || next.title) : "Nothing else in this folder"), h("div", { class: "row" }, h("button", { class: "btn primary sm", onclick: () => player.playNext() }, "Play now"), h("button", { class: "btn sm", onclick: () => player.cancelUpNext() }, "Cancel"), state.seconds ? h("span", { style: { color: "var(--muted)", fontSize: "13px" } }, `Playing in ${state.seconds}s`) : null))));
   }
   const resume = state.resume && !player.video.ended ? h("div", { class: "resume" }, svg("clock"), `Resumed from ${fmtTime(state.resume)}`, h("button", { class: "btn sm", onclick: () => { state.resume = null; player.seekTo(0); renderCenter(player); } }, "Start over")) : null;

@@ -48,6 +48,10 @@ class ProgressIn(BaseModel):
     d: float | None = None
 
 
+class ScanIn(BaseModel):
+    thumbs: bool = False
+
+
 def friendly_error(text: str) -> str:
     text = re.sub(r"^\[Errno -?\d+\] ", "", text or "")
     text = re.sub(r":\s*'[^']*'", "", text)
@@ -110,6 +114,7 @@ def create_app(ctx: Context, auth: Auth | None = None) -> FastAPI:
             "root": str(video.root),
             "rel_dir": video.rel_dir,
             "probe": prober.cached(video),
+            "thumb": prober.thumb_url(video),
             "position": ctx.progress(video.id),
             "subtitles": len(library.sidecar_list(video.id)),
             "prev": prev_video.id if prev_video else None,
@@ -202,8 +207,13 @@ def create_app(ctx: Context, auth: Auth | None = None) -> FastAPI:
         return {"path": path}
 
     @app.post("/api/scan")
-    async def scan():
-        return await run_in_threadpool(rescan)
+    async def scan(body: ScanIn | None = None):
+        def run() -> dict[str, int]:
+            result = rescan()
+            if body is not None and body.thumbs:
+                result["thumbs_cleared"], result["thumbs_queued"] = prober.rebuild_thumbs(library.all())
+            return result
+        return await run_in_threadpool(run)
 
     @app.get("/api/library")
     async def get_library():

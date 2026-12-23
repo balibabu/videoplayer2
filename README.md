@@ -28,7 +28,7 @@ Or set it up once in a `.env` file (`cp .env.example .env`) with your folder, po
 Transcoded streams are delivered as HLS via [hls.js](https://github.com/video-dev/hls.js) (vendored, no CDN). Seeking into a part that has not been converted yet simply restarts the conversion at that point.
 
 **Library**
-- Grid of thumbnails taken from the **50 % mark** of every video, cached in a per-file cache folder
+- Grid of thumbnails taken from the **50 % mark** of every video, cached in a per-file cache folder; **Refresh** rescans the folders and regenerates every thumbnail
 - Hover the timeline for a **storyboard preview** of what is at that moment (generated in the background)
 - Search, sort by name / date / size / duration, folder filters, grouping by folder, "Play all"
 - "Continue watching" with resume positions (saved server-side, so they follow you across browsers)
@@ -45,6 +45,7 @@ Transcoded streams are delivered as HLS via [hls.js](https://github.com/video-de
 - Keyboard shortcuts, double-click fullscreen, picture-in-picture, playback speed, frame stepping, snapshot
 - "Up next" sidebar with the rest of the folder and autoplay with countdown
 - Audio track selection, volume and speed remembered
+- **Volume boost up to 200 %** like VLC: anything above 100 % is amplified through the Web Audio API, with the speaker icon and slider turning amber while boosted
 - Auto-hiding controls, mobile-friendly touch seeking
 
 ## Requirements
@@ -106,7 +107,7 @@ Precedence is **command-line flags > environment variables > `.env` > defaults**
 | --- | --- |
 | `Space` / `K` | Play / pause |
 | `J` / `←`, `L` / `→` | Seek 5 s (hold `Shift` for 15 s) |
-| `↑` / `↓` | Volume |
+| `↑` / `↓` | Volume in 5 % steps, up to 200 % |
 | `M` | Mute |
 | `F` | Fullscreen |
 | `C` | Cycle subtitles |

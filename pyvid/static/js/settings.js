@@ -83,7 +83,7 @@ const SHORTCUTS = [
   ["Space / K", "Play / pause"],
   ["J / ←", "Back 5 seconds"],
   ["L / →", "Forward 5 seconds"],
-  ["↑ / ↓", "Volume"],
+  ["↑ / ↓", "Volume (up to 200%)"],
   ["M", "Mute"],
   ["F", "Fullscreen"],
   ["C", "Cycle subtitles"],

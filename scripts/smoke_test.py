@@ -153,6 +153,32 @@ def main() -> int:
     print("\n[thumbnails]")
     code, headers, thumb = request(base, "GET", f"/api/videos/{native['id']}/thumb", raw=True)
     check(code == 200 and thumb[:3] == b"\xff\xd8\xff" and "immutable" in headers.get("cache-control", ""), "thumbnail is jpeg with immutable caching")
+    version_before = native["thumb"].rsplit("?", 1)[-1]
+    check(version_before.startswith("v=") and version_before.endswith(f"-{int(native['mtime'])}"), f"library lists versioned thumbnail urls ({native['thumb']})")
+    thumbs_dir = Path(system["cache_dir"]) / "thumbs"
+    local_cache = thumbs_dir.is_dir()
+    present = 0
+    if local_cache:
+        (thumbs_dir / "stale.fail").touch()
+        (thumbs_dir / "stale.jpg").write_bytes(b"stale")
+        present = len([entry for entry in thumbs_dir.iterdir() if entry.is_file()])
+    code, _h, rebuilt = request(base, "POST", "/api/scan", {"thumbs": True})
+    check(code == 200 and rebuilt["count"] == len(videos) and rebuilt["thumbs_queued"] == len(videos), f"scan with thumbnail rebuild queues every video ({rebuilt})")
+    check(rebuilt["thumbs_cleared"] >= present, f"rebuild clears the whole thumbnail folder ({rebuilt['thumbs_cleared']} removed, {present} present)")
+    code, _h, library = request(base, "GET", "/api/library")
+    native = by_name(library["videos"], "Native Clip")
+    version_after = native["thumb"].rsplit("?", 1)[-1]
+    check(version_after == f"v={int(version_before[2:].split('-')[0]) + 1}-{int(native['mtime'])}", f"thumbnail version bumped after rebuild ({native['thumb']})")
+    if local_cache:
+        deadline = time.time() + 60
+        while time.time() < deadline and len(list(thumbs_dir.glob("*.jpg"))) < len(videos):
+            time.sleep(0.5)
+        check(not (thumbs_dir / "stale.jpg").exists() and not (thumbs_dir / "stale.fail").exists(), "stale thumbnail files removed")
+        check(len(list(thumbs_dir.glob("*.jpg"))) >= len(videos), f"every thumbnail regenerated ({len(list(thumbs_dir.glob('*.jpg')))}/{len(videos)})")
+    code, _h, thumb = request(base, "GET", f"/api/videos/{native['id']}/thumb", raw=True)
+    check(code == 200 and thumb[:3] == b"\xff\xd8\xff", "thumbnail served after rebuild")
+    code, _h, plain = request(base, "POST", "/api/scan", {})
+    check("thumbs_cleared" not in plain, "plain scan leaves thumbnails alone")
     for _ in range(20):
         code, _h, board = request(base, "GET", f"/api/videos/{native['id']}/storyboard")
         if board["status"] != "pending":

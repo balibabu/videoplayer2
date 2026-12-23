@@ -9,7 +9,7 @@ from typing import Any
 import av
 from PIL import Image
 
-from .config import Context
+from .config import Context, JsonFile
 from .scan import Video
 
 av.logging.set_level(av.logging.ERROR)
@@ -17,6 +17,7 @@ av.logging.set_level(av.logging.ERROR)
 BITMAP_SUBS = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle", "xsub", "dvb_teletext", "dvdsub", "pgssub", "dvbsub"}
 TEXT_SUBS = {"subrip", "srt", "ass", "ssa", "webvtt", "mov_text", "text", "eia_608", "arib_caption"}
 THUMB_SIZE = (480, 480)
+THUMB_WORKERS = 2
 BOARD_COLS = 10
 BOARD_FRAMES = 120
 BOARD_CELL = (160, 90)
@@ -177,8 +178,11 @@ class Prober:
     def __init__(self, ctx: Context):
         self.ctx = ctx
         self.pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="pyvid-board")
+        self.thumb_pool = ThreadPoolExecutor(max_workers=THUMB_WORKERS, thread_name_prefix="pyvid-thumb")
         self.jobs: dict[str, Future] = {}
         self.jobs_lock = threading.Lock()
+        self.thumb_epoch = 0
+        self.thumb_state = JsonFile(ctx.cache_dir / "thumbs.json", {"generation": 0})
 
     def _probe_path(self, video: Video) -> Path:
         return self.ctx.dirs["probe"] / f"{video.id}.json"
@@ -228,6 +232,37 @@ class Prober:
             img.convert("RGB").save(out, "JPEG", quality=82, optimize=True, progressive=True)
             fail.unlink(missing_ok=True)
             return out
+
+    def thumb_url(self, video: Video) -> str:
+        return f"/api/videos/{video.id}/thumb?v={self.thumb_state.get('generation', 0)}-{int(video.mtime)}"
+
+    def clear_thumbs(self) -> int:
+        removed = 0
+        for entry in self.ctx.dirs["thumbs"].iterdir():
+            try:
+                if entry.is_file():
+                    entry.unlink()
+                    removed += 1
+            except OSError:
+                continue
+        self.thumb_epoch += 1
+        self.thumb_state.put("generation", self.thumb_state.get("generation", 0) + 1)
+        return removed
+
+    def rebuild_thumbs(self, videos: list[Video]) -> tuple[int, int]:
+        removed = self.clear_thumbs()
+        epoch = self.thumb_epoch
+        for video in videos:
+            self.thumb_pool.submit(self._rebuild_thumb, video, epoch)
+        return removed, len(videos)
+
+    def _rebuild_thumb(self, video: Video, epoch: int) -> None:
+        if epoch != self.thumb_epoch:
+            return
+        try:
+            self.thumb(video)
+        except Exception:
+            pass
 
     def board_meta_path(self, video: Video) -> Path:
         return self.ctx.dirs["storyboards"] / f"{video.id}.json"
@@ -299,3 +334,4 @@ class Prober:
 
     def shutdown(self) -> None:
         self.pool.shutdown(wait=False, cancel_futures=True)
+        self.thumb_pool.shutdown(wait=False, cancel_futures=True)

@@ -19,6 +19,7 @@ const check = (condition, message) => {
 const browser = await chromium.launch({ args: ["--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--disable-gpu"] });
 const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, httpCredentials: creds });
 const page = await context.newPage();
+await page.addInitScript(() => { window.__pyvidDebug = (player) => { window.__p = player; }; });
 const consoleErrors = [];
 page.on("pageerror", (error) => consoleErrors.push("pageerror: " + error.message));
 page.on("console", (message) => {
@@ -92,6 +93,41 @@ check(state.t > 290 && state.t < 310, `seek to midpoint works (${state.t.toFixed
 await page.keyboard.press("ArrowRight");
 await wait(800);
 check(Math.abs((await videoState()).t - state.t - 5) < 1.5, "arrow key seeks 5s");
+
+console.log("[volume boost]");
+for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowUp");
+await wait(200);
+const boost = await page.evaluate(() => ({ level: window.__p.volumeLevel(), box: document.querySelector(".volume").className, label: document.querySelector(".vol-label").textContent, elVolume: document.querySelector("video").volume, gain: window.__p.audio && window.__p.audio.gain.gain.value, state: window.__p.audio && window.__p.audio.ctx.state, hud: document.querySelector(".hud").textContent }));
+check(boost.level === 2 && boost.elVolume === 1 && boost.box.includes("boost") && boost.label === "200%", `keyboard boost reaches 200% (${JSON.stringify(boost)})`);
+check(boost.gain === 2 && boost.state === "running", `gain node applies 2x with the audio context running (${boost.state})`);
+check((await videoState()).t > 0 && !(await videoState()).paused, "playback continues through the audio graph");
+await page.locator(".volume").hover();
+await wait(400);
+await page.screenshot({ path: SHOTS + "/player-volume-boost.png" });
+await page.evaluate(() => window.__p.setVolume(1, { persist: true }));
+const restored = await page.evaluate(() => ({ gain: window.__p.audio.gain.gain.value, box: document.querySelector(".volume").className }));
+check(restored.gain === 1 && !restored.box.includes("boost"), `back at 100% the gain is neutral (${JSON.stringify(restored)})`);
+
+console.log("[restored boost waits for a gesture]");
+const fresh = await browser.newContext({ viewport: { width: 1280, height: 720 }, httpCredentials: creds });
+await fresh.addInitScript(() => {
+  try { localStorage.setItem("pyvid.local", JSON.stringify({ volume: 1.5, muted: false })); } catch {}
+  let touched = false;
+  for (const type of ["pointerdown", "keydown", "touchend", "click"]) window.addEventListener(type, () => { touched = true; }, { capture: true });
+  Object.defineProperty(Navigator.prototype, "userActivation", { configurable: true, get: () => ({ hasBeenActive: touched, isActive: touched }) });
+  window.__pyvidDebug = (player) => { window.__p = player; };
+});
+const page2 = await fresh.newPage();
+await page2.goto(BASE + "/#/play/" + byName("Native Clip").id);
+await page2.waitForSelector(".player video", { timeout: 15000 });
+await wait(1500);
+const deferred = await page2.evaluate(() => ({ audio: window.__p.audio, level: window.__p.volumeLevel(), elVolume: document.querySelector("video").volume, active: navigator.userActivation.hasBeenActive, label: document.querySelector(".vol-label").textContent, boost: document.querySelector(".volume").classList.contains("boost") }));
+check(deferred.audio === null && deferred.level === 1.5 && deferred.elVolume === 1 && deferred.active === false && deferred.label === "150%" && deferred.boost, `saved 150% is restored without an early audio context (${JSON.stringify(deferred)})`);
+await page2.keyboard.press("z");
+await wait(400);
+const engaged = await page2.evaluate(() => ({ gain: window.__p.audio && window.__p.audio.gain.gain.value, state: window.__p.audio && window.__p.audio.ctx.state }));
+check(engaged.gain === 1.5 && engaged.state === "running", `first key press engages the 1.5x gain (${JSON.stringify(engaged)})`);
+await fresh.close();
 
 console.log("[transcode: Big Buck Bunny ogv]");
 await openVideo(byName("Big Buck Bunny (2008).ogv").id);
@@ -185,6 +221,33 @@ const fullscreen = await page.evaluate(() => Boolean(document.fullscreenElement)
 check(fullscreen, "F enters fullscreen");
 await page.keyboard.press("f");
 
+console.log("[focus release]");
+const fsButton = page.locator(".pbar.bottom button[aria-label='Fullscreen (F)']");
+await fsButton.click();
+await wait(500);
+const spaceState = async () => {
+  await page.keyboard.press("Space");
+  await wait(500);
+  return page.evaluate(() => ({ fullscreen: Boolean(document.fullscreenElement), paused: document.querySelector("video").paused, active: document.activeElement.tagName }));
+};
+let afterSpace = await spaceState();
+check(afterSpace.fullscreen && afterSpace.paused && afterSpace.active !== "BUTTON", `space pauses instead of re-clicking the fullscreen button (${JSON.stringify(afterSpace)})`);
+afterSpace = await spaceState();
+check(afterSpace.fullscreen && !afterSpace.paused, `space resumes without leaving fullscreen (${JSON.stringify(afterSpace)})`);
+await fsButton.click();
+await wait(500);
+check(!(await page.evaluate(() => Boolean(document.fullscreenElement))), "fullscreen button still leaves fullscreen");
+await page.locator(".pbar.top button[aria-label='Settings']").click();
+await wait(300);
+await page.keyboard.press("Escape");
+await wait(300);
+const pausedBefore = await page.evaluate(() => document.querySelector("video").paused);
+await page.keyboard.press("Space");
+await wait(500);
+const afterSettings = await page.evaluate(() => ({ modal: Boolean(document.querySelector(".modal")), paused: document.querySelector("video").paused }));
+check(!afterSettings.modal && afterSettings.paused !== pausedBefore, `space after closing settings toggles play instead of reopening it (${JSON.stringify(afterSettings)})`);
+await page.keyboard.press("Space");
+
 console.log("[progress]");
 await wait(1000);
 const progress = await (await api(`/api/videos/${byName("Big Buck Bunny (2008).mp4").id}/progress`)).json();
@@ -195,6 +258,18 @@ await page.evaluate(() => { location.hash = "#/"; });
 await wait(1000);
 check(await page.locator(".card-progress").count() >= 1, "continue-watching progress bar on card");
 await page.screenshot({ path: SHOTS + "/library-continue.png" });
+
+console.log("[refresh rebuilds thumbnails]");
+const thumbSrc = () => page.locator(".card img").first().getAttribute("src");
+const srcBefore = await thumbSrc();
+const toastText = await page.locator(".toolbar button[title^='Refresh']").click().then(() => page.locator(".toast").last().textContent());
+await wait(3000);
+check(/rebuilding \d+ thumbnails/.test(toastText), `toast reports the rebuild (${toastText})`);
+const srcAfter = await thumbSrc();
+check(srcBefore !== srcAfter && /thumb\?v=\d+-\d+$/.test(srcAfter), `thumbnail urls bumped (${srcBefore} → ${srcAfter})`);
+const regenerated = await page.evaluate(() => [...document.querySelectorAll(".card img")].filter((img) => img.complete && img.naturalWidth > 0).length);
+check(regenerated >= 10, `${regenerated} thumbnails regenerated and loaded`);
+await page.screenshot({ path: SHOTS + "/library-refreshed.png" });
 
 const realErrors = consoleErrors.filter((error) => !/favicon|ERR_ABORTED|net::ERR/.test(error));
 check(realErrors.length === 0, `no browser console errors (${realErrors.length})`);

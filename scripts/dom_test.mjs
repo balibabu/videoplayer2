@@ -91,6 +91,15 @@ check(Boolean(document.querySelector(".modal .folder-list, .modal .field")), "ad
 document.querySelector(".modal .icon-btn").click();
 await sleep(100);
 
+console.log("[refresh rebuilds thumbnails]");
+const cardSrc = () => [...document.querySelectorAll(".card img")].map((img) => img.getAttribute("src")).sort()[0];
+const srcBefore = cardSrc();
+document.querySelector(".toolbar button[title^='Refresh']").click();
+await sleep(2500);
+const refreshToast = [...document.querySelectorAll(".toast")].pop();
+check(refreshToast && new RegExp(`rebuilding ${total} thumbnail`).test(refreshToast.textContent), `refresh reports the rebuild (${refreshToast && refreshToast.textContent})`);
+check(srcBefore !== cardSrc() && /\/thumb\?v=\d+-\d+$/.test(cardSrc()), `thumbnail urls are cache-busted (${cardSrc()})`);
+
 const mp4 = library.videos.find((v) => v.name.endsWith(".mp4") && v.title.includes("Big Buck"));
 const ogv = library.videos.find((v) => v.name.endsWith(".ogv"));
 const series = library.videos.find((v) => v.name.startsWith("Great Show S01E02"));
@@ -112,6 +121,55 @@ seek.dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true, clientX: 
 window.dispatchEvent(new window.MouseEvent("mouseup", { bubbles: true, clientX: 500 }));
 await sleep(300);
 check(Math.abs(document.querySelector("video").currentTime - 298) < 2, `seek by click sets currentTime (${document.querySelector("video").currentTime.toFixed(1)})`);
+
+console.log("[volume boost]");
+const player = window.__pyvidInstances[window.__pyvidInstances.length - 1];
+const videoEl = document.querySelector("video");
+const volumeBox = document.querySelector(".volume");
+const press = (key) => document.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true }));
+check(document.querySelector(".volume input").max === "2", "volume slider goes to 200%");
+press("ArrowUp");
+await sleep(30);
+check(player.volumeLevel() === 1.05 && videoEl.volume === 1, `arrow up past 100% keeps the element at full volume (level ${player.volumeLevel()})`);
+for (let i = 0; i < 40; i++) press("ArrowUp");
+check(player.volumeLevel() === 2 && volumeBox.classList.contains("boost") && document.querySelector(".vol-label").textContent === "200%", `clamped at 200% with boost styling (${document.querySelector(".vol-label").textContent})`);
+check(JSON.parse(window.localStorage.getItem("pyvid.local")).volume === 2, "boosted level persisted");
+const hudEl = document.querySelector(".hud");
+check(hudEl && hudEl.classList.contains("show") && hudEl.textContent === "Volume 200%", `volume hud (${hudEl && hudEl.textContent})`);
+for (let i = 0; i < 20; i++) press("ArrowDown");
+check(player.volumeLevel() === 1 && !volumeBox.classList.contains("boost") && document.querySelector(".vol-label").textContent === "100%", "back to 100% drops boost styling");
+player.setVolume(1.5);
+player.toggleMute();
+check(videoEl.muted === true && videoEl.volume === 1, "muting at 150% keeps the element volume valid");
+player.toggleMute();
+check(videoEl.muted === false && player.volumeLevel() === 1.5 && videoEl.volume === 1, "unmuting restores the boosted level");
+document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "m", bubbles: true }));
+check(videoEl.muted === true, "M mutes while boosted");
+document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "m", bubbles: true }));
+check(videoEl.muted === false && player.volumeLevel() === 1.5, "M unmutes back to 150%");
+const slider = document.querySelector(".volume input");
+slider.value = "1.2";
+slider.dispatchEvent(new window.Event("input", { bubbles: true }));
+check(player.volumeLevel() === 1.2 && slider.value === "1.2", "slider input applies 120%");
+player.setVolume(1, { persist: true });
+
+console.log("[focus release]");
+const fullscreenBtn = document.querySelector(".pbar.bottom button[aria-label='Fullscreen (F)']");
+const clickLike = (el, detail) => el.dispatchEvent(new window.MouseEvent("click", { bubbles: true, detail }));
+clickLike(fullscreenBtn, 1);
+check(document.activeElement === document.body, `mouse click leaves no focused button (active: ${document.activeElement.tagName})`);
+let toggles = 0;
+const realToggle = player.togglePlay;
+player.togglePlay = () => { toggles += 1; };
+press(" ");
+check(toggles === 1, `space toggles play after clicking a button (${toggles} toggles)`);
+fullscreenBtn.focus();
+clickLike(fullscreenBtn, 0);
+check(document.activeElement === fullscreenBtn, "keyboard-activated button keeps focus");
+fullscreenBtn.dispatchEvent(new window.KeyboardEvent("keydown", { key: " ", bubbles: true }));
+check(toggles === 1 && document.activeElement === fullscreenBtn, "space on a keyboard-focused button activates it instead");
+player.togglePlay = realToggle;
+document.activeElement.blur();
 
 document.querySelector(".pbar.top button[aria-label^='Subtitles']").click();
 await sleep(100);

@@ -79,6 +79,12 @@ export function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
+export const MAX_VOLUME = 2;
+
+export function thumbUrl(video) {
+  return video.thumb || `/api/videos/${video.id}/thumb?v=${Math.floor(video.mtime || 0)}`;
+}
+
 export function fmtTime(seconds, forceHours = false) {
   if (seconds === null || seconds === undefined || !isFinite(seconds)) return "--:--";
   seconds = Math.max(0, Math.floor(seconds));

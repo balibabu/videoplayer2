@@ -1,5 +1,5 @@
 import { api } from "./api.js";
-import { h, clear, svg, fmtTime, fmtSize, qualityLabel, codecLabel, debounce, local } from "./dom.js";
+import { h, clear, svg, fmtTime, fmtSize, qualityLabel, codecLabel, debounce, local, thumbUrl } from "./dom.js";
 import { toast, loading, openMenu } from "./ui.js";
 import { settings, subscribe, updateLocal, openAddFolder } from "./settings.js";
 
@@ -70,7 +70,7 @@ export class LibraryView {
         h("p", {}, this.filter ? `Nothing matches “${this.filter}”.` : "Add another folder or hit refresh after copying files in."),
         h("div", { class: "row", style: { justifyContent: "center" } },
           this.filter ? h("button", { class: "btn", onclick: () => { this.filter = ""; this.render(); } }, "Clear search") : null,
-          h("button", { class: "btn primary", onclick: () => this.refresh() }, svg("refresh"), "Refresh"),
+          h("button", { class: "btn primary", onclick: () => this.refresh(false, { thumbs: true }) }, svg("refresh"), "Refresh"),
           h("button", { class: "btn", onclick: () => openAddFolder({ onDone: () => this.refresh(true) }) }, svg("folderPlus"), "Add folder"))));
     }
     for (const group of this.groups(videos)) {
@@ -87,14 +87,18 @@ export class LibraryView {
     this.watchCards();
   }
 
-  async refresh(silent = false) {
+  async refresh(silent = false, { thumbs = false } = {}) {
     if (!silent) loading(true);
     try {
-      const result = await api.post("/api/scan");
+      const result = await api.post("/api/scan", thumbs ? { thumbs: true } : {});
       const data = await api.get("/api/library");
       this.videos = data.videos;
       this.folders = data.folders;
-      if (!silent) toast(`${result.count} videos in library`, { type: "ok", duration: 2000 });
+      if (!silent) {
+        const parts = [`${result.count} video${result.count === 1 ? "" : "s"} in library`];
+        if (thumbs && result.thumbs_queued) parts.push(`rebuilding ${result.thumbs_queued} thumbnail${result.thumbs_queued === 1 ? "" : "s"}`);
+        toast(parts.join(" · "), { type: "ok", duration: thumbs ? 3500 : 2000 });
+      }
     } catch (error) {
       toast(error.message, { type: "error" });
     } finally {
@@ -181,7 +185,7 @@ export class LibraryView {
       h("select", { class: "select", onchange: (event) => updateLocal({ sort: event.target.value }) }, SORTS.map(([value, label]) => h("option", { value, selected: settings.local.sort === value }, label))),
       h("button", { class: "btn icon", title: settings.local.order === "asc" ? "Ascending" : "Descending", onclick: () => updateLocal({ order: settings.local.order === "asc" ? "desc" : "asc" }) }, h("span", {}, settings.local.order === "asc" ? "↑" : "↓")),
       h("button", { class: "btn icon" + (settings.local.grouped ? "" : ""), title: "Group by folder", onclick: () => updateLocal({ grouped: !settings.local.grouped }) }, svg("list")),
-      h("button", { class: "btn icon", title: "Refresh", onclick: () => this.refresh() }, svg("refresh")),
+      h("button", { class: "btn icon", title: "Refresh — rescan folders and rebuild every thumbnail", onclick: () => this.refresh(false, { thumbs: true }) }, svg("refresh")),
       h("button", { class: "btn", onclick: () => openAddFolder({ onDone: () => this.refresh(true) }) }, svg("folderPlus"), "Add folder"),
     );
     return toolbar;
@@ -201,7 +205,7 @@ export class LibraryView {
     sub.push(h("span", { class: "dot" }, fmtSize(video.size)));
     if (video.subtitles) sub.push(h("span", { class: "dot" }, "CC"));
     const thumb = h("div", { class: "card-thumb" },
-      h("img", { loading: "lazy", alt: "", src: `/api/videos/${video.id}/thumb?v=${Math.floor(video.mtime)}`, onerror: (event) => event.target.remove() }),
+      h("img", { loading: "lazy", alt: "", src: thumbUrl(video), onerror: (event) => event.target.remove() }),
       quality && codec ? h("span", { class: "badge codec" + (needsConversion(probe) ? " transcode" : "") }, codec) : null,
       h("span", { class: "badge duration" }, duration || (probe ? "" : "…")),
       position && position.t > 0 && (!probe || !probe.duration || position.t < probe.duration * 0.97) ? h("div", { class: "card-progress", title: `Resume from ${fmtTime(position.t)}` }, h("i", { style: { width: `${probe && probe.duration ? Math.min(100, (position.t / probe.duration) * 100) : 5}%` } })) : null,
