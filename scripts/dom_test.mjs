@@ -49,6 +49,7 @@ window.HTMLMediaElement.prototype.requestPictureInPicture = function () { return
 window.matchMedia = window.matchMedia || (() => ({ matches: false, addListener() {}, removeListener() {} }));
 
 await sleep(100);
+await fetch(BASE + "/api/settings", { method: "PUT", headers: { ...authHeaders, "Content-Type": "application/json" }, body: JSON.stringify({ sidebar: true }) });
 window.__pyvidInstances = [];
 window.__pyvidDebug = (player) => window.__pyvidInstances.push(player);
 window.eval(hls);

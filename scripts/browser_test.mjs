@@ -8,6 +8,7 @@ const BASE = process.env.BASE || "http://127.0.0.1:8765";
 const SHOTS = process.env.SHOTS || "/tmp/pyvid-shots";
 const creds = process.env.PYVID_USERNAME ? { username: process.env.PYVID_USERNAME, password: process.env.PYVID_PASSWORD || "" } : undefined;
 const api = (path) => fetch(BASE + path, { headers: creds ? { Authorization: "Basic " + Buffer.from(`${creds.username}:${creds.password}`).toString("base64") } : {} });
+const putSettings = (body) => fetch(BASE + "/api/settings", { method: "PUT", headers: { "Content-Type": "application/json", ...(creds ? { Authorization: "Basic " + Buffer.from(`${creds.username}:${creds.password}`).toString("base64") } : {}) }, body: JSON.stringify(body) });
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const failures = [];
@@ -36,6 +37,7 @@ const videoState = () => page.evaluate(() => {
 });
 
 console.log("[library]");
+await putSettings({ sidebar: true });
 await page.goto(BASE + "/#/");
 await page.waitForSelector(".card");
 await wait(2500);
@@ -341,6 +343,19 @@ check(await page.evaluate(() => Boolean(document.fullscreenElement)), "fullscree
 await page.evaluate(() => { location.hash = "#/"; });
 await wait(800);
 check(await page.evaluate(() => !document.fullscreenElement), "leaving the player exits fullscreen");
+
+console.log("[sidebar switch is authoritative]");
+await putSettings({ sidebar: false });
+const stale = await browser.newContext({ viewport: { width: 1440, height: 900 }, httpCredentials: creds });
+await stale.addInitScript(() => { localStorage.setItem("pyvid.local", JSON.stringify({ sidebar: true })); });
+const page3 = await stale.newPage();
+await page3.goto(BASE + "/#/play/" + byName("Native Clip").id);
+await page3.waitForSelector(".player video", { timeout: 15000 });
+await wait(800);
+const staleState = await page3.evaluate(() => ({ closed: document.querySelector(".player").classList.contains("sidebar-closed"), stage: Math.round(document.querySelector(".stage").getBoundingClientRect().width) }));
+check(staleState.closed && staleState.stage === 1440, `switch off wins over a stale per-browser override (${JSON.stringify(staleState)})`);
+await stale.close();
+await putSettings({ sidebar: true });
 
 const realErrors = consoleErrors.filter((error) => !/favicon|ERR_ABORTED|net::ERR/.test(error));
 check(realErrors.length === 0, `no browser console errors (${realErrors.length})`);

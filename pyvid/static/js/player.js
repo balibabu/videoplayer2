@@ -465,7 +465,8 @@ export class PlayerView {
   }
 
   sidebarWanted() {
-    return settings.local.sidebar ?? Boolean(settings.server.sidebar);
+    if (!settings.server.sidebar) return false;
+    return settings.local.sidebar !== false;
   }
 
   syncSidebar() {
