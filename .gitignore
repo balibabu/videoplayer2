@@ -4,3 +4,6 @@ __pycache__/
 samples/
 .cache/
 .DS_Store
+.env
+.env.*
+!.env.example

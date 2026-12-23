@@ -12,6 +12,8 @@ uv run pyvid /path/to/your/videos
   Open http://127.0.0.1:8000  (Ctrl+C to stop)
 ```
 
+Or set it up once in a `.env` file (`cp .env.example .env`) with your folder, port, host and an optional username and password, then just run `uv run pyvid`. See [Configuration](#configuration-env).
+
 ## Features
 
 **Playback that just works.** Every file is probed and matched against what *your* browser can actually decode:
@@ -60,17 +62,43 @@ uv run pyvid [folder ...] [options]
 
 | Option | Description |
 | --- | --- |
-| `folder` | One or more folders to add to the library (scanned recursively) |
+| `folder` | One or more folders to add to the library (scanned recursively); defaults to `PYVID_FOLDERS` from the env file |
+| `--env-file` | Settings file to load, default `.env` in the current directory |
 | `--host` | Bind address, default `127.0.0.1`. Use `0.0.0.0` to share on your LAN |
 | `--port` | Preferred port, default `8000`; the next free one is used if busy |
-| `--no-browser` | Do not open the browser automatically |
-| `--no-recursive` | Only scan the top level of folders given on the command line |
+| `--browser` / `--no-browser` | Open the browser automatically (default) or not |
+| `--recursive` / `--no-recursive` | Scan folders added at startup recursively (default) or only their top level |
 | `--cache-dir` | Where thumbnails, storyboards, uploaded subtitles, settings and resume positions live |
 | `--log-level` | uvicorn log level |
 
 Run `uv run pyvid` with no arguments to start with an empty library and add folders from the web interface (a native folder picker is offered when your Python build includes tkinter; otherwise type or paste a path).
 
 The default cache location is `~/.cache/pyvid` (Linux), `~/Library/Caches/pyvid` (macOS) or `%LOCALAPPDATA%\pyvid` (Windows). Delete it to rebuild everything.
+
+### Configuration (`.env`)
+
+```
+cp .env.example .env
+```
+
+Every option has a matching environment variable, so the whole setup can live in a `.env` file next to where you run `pyvid`:
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PYVID_FOLDERS` | *(empty)* | Folders added at startup, scanned recursively. Several are separated by `:` (`;` on Windows) |
+| `PYVID_HOST` | `127.0.0.1` | Bind address; `0.0.0.0` to share on your network |
+| `PYVID_PORT` | `8000` | Preferred port; the next free one is used if busy |
+| `PYVID_USERNAME` | *(empty)* | Basic auth username. Auth is enabled only when both username and password are set |
+| `PYVID_PASSWORD` | *(empty)* | Basic auth password |
+| `PYVID_CACHE_DIR` | platform default | Cache location |
+| `PYVID_LOG_LEVEL` | `warning` | uvicorn log level |
+| `PYVID_NO_BROWSER` | `false` | `true` to skip opening the browser |
+| `PYVID_NO_RECURSIVE` | `false` | `true` to scan only the top level of `PYVID_FOLDERS` |
+| `PYVID_FFMPEG` | *(auto)* | Use a specific ffmpeg binary instead of the bundled one |
+
+Precedence is **command-line flags > environment variables > `.env` > defaults**, so `uv run pyvid --port 9000` overrides the file and `PYVID_PORT=9000 uv run pyvid` overrides it too. Use `--env-file PATH` to load a different file. Invalid values are reported at startup with the variable name (`Configuration error: PYVID_PORT must be a whole number, got 'eight'`).
+
+**Basic auth** protects the whole site — pages, API, thumbnails, HLS segments and subtitle files all return `401` until the browser has the credentials, which it asks for once per session and then sends with every request. Username and password must be set together; starting with only one of them is a configuration error. Credentials travel unencrypted with HTTP Basic auth, so only use it on a network you trust. pyvid prints a warning when it is bound to `0.0.0.0` without a password.
 
 ### Keyboard shortcuts
 
@@ -106,13 +134,16 @@ uv run python scripts/make_samples.py samples         # synthetic clips for ever
 bash scripts/fetch_big_buck_bunny.sh samples          # real film: MP4, OGV and Cinepack AVI
 uv run pyvid samples --no-browser --port 8765
 uv run python scripts/smoke_test.py                   # API-level checks
+uv run python scripts/env_test.py                     # .env loading, precedence, basic auth (starts its own servers)
 node scripts/dom_test.mjs                             # UI smoke test in jsdom (needs `npm i jsdom esbuild` in $JSDOM_DIR)
 node scripts/browser_test.mjs                         # real playback in headless Chromium (needs playwright)
 ```
+
+The three server-based suites read `PYVID_USERNAME` / `PYVID_PASSWORD` from their environment and send them as basic auth, so they can be run against a password-protected server.
 
 Big Buck Bunny is © Blender Foundation, licensed under Creative Commons Attribution 3.0.
 
 ## Credits
 
 - [hls.js](https://github.com/video-dev/hls.js) — Apache License 2.0, vendored at `pyvid/static/hls.min.js`
-- [PyAV](https://pyav.org), [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg), [FastAPI](https://fastapi.tiangolo.com), [uvicorn](https://www.uvicorn.org)
+- [PyAV](https://pyav.org), [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg), [FastAPI](https://fastapi.tiangolo.com), [uvicorn](https://www.uvicorn.org), [python-dotenv](https://github.com/theskumar/python-dotenv)

@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from . import __version__
 from . import ffmpeg as ff
+from .auth import Auth, BasicAuthMiddleware
 from .compat import decide, default_audio_index
 from .config import Context
 from .httprange import file_response
@@ -75,7 +76,7 @@ def pick_folder_dialog() -> str | None:
     return path or None
 
 
-def create_app(ctx: Context) -> FastAPI:
+def create_app(ctx: Context, auth: Auth | None = None) -> FastAPI:
     library = Library()
     prober = Prober(ctx)
     subs = SubtitleService(ctx, None)
@@ -140,6 +141,8 @@ def create_app(ctx: Context) -> FastAPI:
 
     app = FastAPI(title="pyvid", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    if auth is not None:
+        app.add_middleware(BasicAuthMiddleware, auth=auth)
 
     @app.get("/", include_in_schema=False)
     async def index():
