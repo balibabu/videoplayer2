@@ -83,11 +83,11 @@ def main(argv: list[str] | None = None) -> int:
     port = find_port(args.host, args.port)
     display_host = "127.0.0.1" if args.host in ("0.0.0.0", "::", "") else args.host
     url = f"http://{display_host}:{port}"
-    print(f"\n  pyvid {__version__}\n\n  Open {url}  (Ctrl+C to stop)\n")
+    print(f"\n  pyvid {__version__}\n\n  Open {url}  (Ctrl+C to stop)\n", flush=True)
     if args.host in ("0.0.0.0", "::"):
         ip = lan_ip()
         if ip:
-            print(f"  On your network: http://{ip}:{port}\n")
+            print(f"  On your network: http://{ip}:{port}\n", flush=True)
     if not args.no_browser:
         threading.Thread(target=wait_and_open, args=(url,), daemon=True).start()
     uvicorn.run(app, host=args.host, port=port, log_level=args.log_level)

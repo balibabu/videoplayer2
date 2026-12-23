@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -44,6 +45,12 @@ class StreamIn(BaseModel):
 class ProgressIn(BaseModel):
     t: float
     d: float | None = None
+
+
+def friendly_error(text: str) -> str:
+    text = re.sub(r"^\[Errno -?\d+\] ", "", text or "")
+    text = re.sub(r":\s*'[^']*'", "", text)
+    return text.strip().capitalize() or "This file could not be read"
 
 
 def has_tk() -> bool:
@@ -254,7 +261,7 @@ def create_app(ctx: Context) -> FastAPI:
             raise HTTPException(410, "File no longer exists on disk")
         probe = await run_in_threadpool(prober.ensure, video)
         if not probe.get("video_codec"):
-            raise HTTPException(422, probe.get("error") or "This file has no decodable video stream")
+            raise HTTPException(422, friendly_error(probe.get("error")) if probe.get("error") else "This file has no decodable video stream")
         settings = ctx.settings.all()
         tracks = await run_in_threadpool(subs.tracks, video, probe, library.sidecar_list(video_id))
         audio = body.audio if body.audio is not None else default_audio_index(probe)
