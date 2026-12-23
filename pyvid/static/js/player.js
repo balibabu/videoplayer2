@@ -693,7 +693,7 @@ export class PlayerView {
       } catch {
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await new Promise((resolve) => setTimeout(resolve, Math.min(3000, 300 + attempt * 400)));
     }
   }
 

@@ -177,7 +177,7 @@ body.mode-player .view { padding: 0; }
 .setting .text { flex: 1; }
 .setting .text b { display: block; font-weight: 600; font-size: 14px; }
 .setting .text small { color: var(--muted); font-size: 12.5px; }
-.setting .select { width: 150px; }
+.setting .select { width: 190px; }
 .settings-group h3 { margin: 18px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); }
 .settings-group:first-child h3 { margin-top: 0; }
 .sysinfo { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13px; color: var(--muted); }
@@ -208,7 +208,9 @@ body.mode-player .view { padding: 0; }
 .menu .mi.danger:hover { background: rgba(255, 92, 108, 0.12); }
 .menu .mi svg { width: 16px; height: 16px; fill: currentColor; flex: none; }
 
-.player { position: fixed; inset: 0; background: #000; overflow: hidden; }
+.player { --sidebar-w: 340px; position: fixed; inset: 0; background: #000; overflow: hidden; }
+.stage { position: absolute; inset: 0; transition: right 0.25s; background: #000; }
+.player:not(.sidebar-closed) .stage { right: var(--sidebar-w); }
 .player video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
 .player.no-video video { visibility: hidden; }
 .subs-layer { position: absolute; left: 0; right: 0; bottom: 12%; display: flex; justify-content: center; pointer-events: none; padding: 0 8%; text-align: center; }
@@ -240,7 +242,7 @@ body.mode-player .view { padding: 0; }
 
 .pbar { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 16px; z-index: 5; transition: opacity 0.25s, transform 0.25s; }
 .pbar.top { top: 0; padding-top: 12px; padding-bottom: 24px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent); }
-.pbar.bottom { bottom: 0; padding-top: 28px; padding-bottom: 10px; background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent); }
+.pbar.bottom { bottom: 0; flex-direction: column; align-items: stretch; gap: 4px; padding: 28px 14px 10px; background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent); }
 .player.idle .pbar { opacity: 0; pointer-events: none; }
 .player.idle { cursor: none; }
 .player.idle .center .resume { opacity: 0; }
@@ -276,7 +278,7 @@ body.mode-player .view { padding: 0; }
 .mode-chip.error { background: rgba(255, 92, 108, 0.25); color: #ffc5cb; }
 .mode-chip .spinner { width: 11px; height: 11px; border-width: 1.5px; }
 
-.seek { position: relative; height: 18px; margin: 0 14px 6px; cursor: pointer; display: flex; align-items: center; }
+.seek { position: relative; height: 18px; margin: 0 2px; cursor: pointer; display: flex; align-items: center; }
 .seek .track { position: relative; height: 4px; width: 100%; background: rgba(255, 255, 255, 0.18); border-radius: 4px; transition: height 0.12s; }
 .seek:hover .track { height: 6px; }
 .seek .buffered { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(255, 255, 255, 0.28); border-radius: 4px; }
@@ -291,7 +293,7 @@ body.mode-player .view { padding: 0; }
 .preview .frame.img { background-color: #000; }
 .preview .ptime { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 1px 6px; background: rgba(0, 0, 0, 0.7); border-radius: 4px; font-size: 12px; }
 
-.sidebar { position: absolute; top: 0; right: 0; bottom: 0; width: 340px; background: rgba(14, 16, 20, 0.92); backdrop-filter: blur(12px); border-left: 1px solid rgba(255, 255, 255, 0.08); z-index: 6; display: flex; flex-direction: column; transition: transform 0.25s, opacity 0.25s; }
+.sidebar { position: absolute; top: 0; right: 0; bottom: 0; width: var(--sidebar-w); background: rgba(14, 16, 20, 0.92); backdrop-filter: blur(12px); border-left: 1px solid rgba(255, 255, 255, 0.08); z-index: 6; display: flex; flex-direction: column; transition: transform 0.25s, opacity 0.25s; }
 .player.sidebar-closed .sidebar { transform: translateX(100%); opacity: 0; pointer-events: none; }
 .sidebar .head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px; }
 .sidebar .head h3 { margin: 0; font-size: 14px; font-weight: 650; }
@@ -318,6 +320,6 @@ body.mode-player .view { padding: 0; }
   .pbar .title b { max-width: 40vw; font-size: 14px; }
   .ctrl { padding: 0 6px; }
   .ctrl.optional { display: none; }
-  .sidebar { width: 100%; }
+  .player { --sidebar-w: 100%; }
   .shortcuts { grid-template-columns: 1fr; }
 }

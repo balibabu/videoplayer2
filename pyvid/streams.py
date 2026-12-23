@@ -97,9 +97,11 @@ class StreamSession:
         if self.plan.video == "copy":
             cmd += ["-c:v", "copy", "-fflags", "+genpts", "-avoid_negative_ts", "make_zero"]
         else:
-            cmd += ["-c:v", self.encoder or ff.SOFTWARE_ENCODER, *ff.encoder_args(self.encoder or ff.SOFTWARE_ENCODER), "-pix_fmt", "yuv420p", "-force_key_frames", f"expr:gte(t,n_forced*{SEGMENT_DURATION})"]
+            encoder = self.encoder or ff.SOFTWARE_ENCODER
+            gop = max(1, round((self.probe.get("fps") or 24) * SEGMENT_DURATION))
+            cmd += ["-c:v", encoder, *ff.encoder_args(encoder), "-pix_fmt", "yuv420p", "-g", str(gop), "-force_key_frames", f"expr:gte(t,n_forced*{SEGMENT_DURATION})"]
         if tracks and self.plan.audio != "none":
-            cmd += ["-c:a", "copy"] if self.plan.audio == "copy" else ["-c:a", "aac", "-b:a", "192k"]
+            cmd += ["-c:a", "copy"] if self.plan.audio == "copy" else ["-c:a", "aac", "-b:a", "192k", "-ac", "2"]
         if filters:
             cmd += ["-vf", ",".join(filters)]
         cmd += [

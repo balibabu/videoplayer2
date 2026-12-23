@@ -22,6 +22,7 @@ export class LibraryView {
     this.observer = null;
     this.probeQueue = [];
     this.probeActive = 0;
+    this.destroyed = false;
     this.unsubscribe = subscribe(() => this.render());
   }
 
@@ -39,62 +40,8 @@ export class LibraryView {
     this.render();
   }
 
-  async refresh(silent = false) {
-    if (!silent) loading(true);
-    try {
-      const result = await api.post("/api/scan");
-      const data = await api.get("/api/library");
-      this.videos = data.videos;
-      this.folders = data.folders;
-      if (!silent) toast(`${result.count} videos in library`, { type: "ok", duration: 2000 });
-    } catch (error) {
-      toast(error.message, { type: "error" });
-    } finally {
-      if (!silent) loading(false);
-    }
-    this.render();
-  }
-
-  destroy() {
-    this.unsubscribe();
-    if (this.observer) this.observer.disconnect();
-  }
-
-  filtered() {
-    const query = this.filter.trim().toLowerCase();
-    const localSettings = settings.local;
-    let videos = this.videos.filter((video) => {
-      if (this.folder && video.root !== this.folder) return false;
-      if (!query) return true;
-      return [video.title, video.name, video.rel_dir].some((text) => (text || "").toLowerCase().includes(query));
-    });
-    const direction = localSettings.order === "desc" ? -1 : 1;
-    const key = localSettings.sort;
-    videos = videos.sort((a, b) => {
-      if (key === "date") return (a.mtime - b.mtime) * direction;
-      if (key === "size") return (a.size - b.size) * direction;
-      if (key === "duration") return ((a.probe && a.probe.duration) || 0) - ((b.probe && b.probe.duration) || 0) || a.name.localeCompare(b.name) * direction;
-      return a.name.localeCompare(b.name, undefined, { numeric: true }) * direction;
-    });
-    return videos;
-  }
-
-  groups(videos) {
-    if (!settings.local.grouped) return [{ title: "All videos", videos }];
-    const rootNames = new Map(this.folders.map((f) => [f.path, f.path.split(/[\\/]/).pop() || f.path]));
-    const byFolder = new Map();
-    for (const video of videos) {
-      const rootName = rootNames.get(video.root) || video.root.split(/[\\/]/).pop();
-      const label = video.rel_dir ? (this.folder ? video.rel_dir : `${rootName} / ${video.rel_dir.replace(/[\\/]/g, " / ")}`) : rootName;
-      if (!byFolder.has(label)) byFolder.set(label, []);
-      byFolder.get(label).push(video);
-    }
-    if (byFolder.size <= 1) return [{ title: "All videos", videos }];
-    return [...byFolder.entries()].map(([title, list]) => ({ title, videos: list }));
-  }
-
   render() {
-    if (!this.root.isConnected) return;
+    if (this.destroyed || !this.root.isConnected) return;
     const hasFolders = this.folders.length > 0;
     const body = h("div", { class: "library" });
     if (!hasFolders) {
@@ -138,6 +85,61 @@ export class LibraryView {
     clear(this.root);
     this.root.append(body);
     this.watchCards();
+  }
+
+  async refresh(silent = false) {
+    if (!silent) loading(true);
+    try {
+      const result = await api.post("/api/scan");
+      const data = await api.get("/api/library");
+      this.videos = data.videos;
+      this.folders = data.folders;
+      if (!silent) toast(`${result.count} videos in library`, { type: "ok", duration: 2000 });
+    } catch (error) {
+      toast(error.message, { type: "error" });
+    } finally {
+      if (!silent) loading(false);
+    }
+    this.render();
+  }
+
+  destroy() {
+    this.destroyed = true;
+    this.unsubscribe();
+    if (this.observer) this.observer.disconnect();
+  }
+
+  filtered() {
+    const query = this.filter.trim().toLowerCase();
+    const localSettings = settings.local;
+    let videos = this.videos.filter((video) => {
+      if (this.folder && video.root !== this.folder) return false;
+      if (!query) return true;
+      return [video.title, video.name, video.rel_dir].some((text) => (text || "").toLowerCase().includes(query));
+    });
+    const direction = localSettings.order === "desc" ? -1 : 1;
+    const key = localSettings.sort;
+    videos = videos.sort((a, b) => {
+      if (key === "date") return (a.mtime - b.mtime) * direction;
+      if (key === "size") return (a.size - b.size) * direction;
+      if (key === "duration") return ((a.probe && a.probe.duration) || 0) - ((b.probe && b.probe.duration) || 0) || a.name.localeCompare(b.name) * direction;
+      return a.name.localeCompare(b.name, undefined, { numeric: true }) * direction;
+    });
+    return videos;
+  }
+
+  groups(videos) {
+    if (!settings.local.grouped) return [{ title: "All videos", videos }];
+    const rootNames = new Map(this.folders.map((f) => [f.path, f.path.split(/[\\/]/).pop() || f.path]));
+    const byFolder = new Map();
+    for (const video of videos) {
+      const rootName = rootNames.get(video.root) || video.root.split(/[\\/]/).pop();
+      const label = video.rel_dir ? (this.folder ? video.rel_dir : `${rootName} / ${video.rel_dir.replace(/[\\/]/g, " / ")}`) : rootName;
+      if (!byFolder.has(label)) byFolder.set(label, []);
+      byFolder.get(label).push(video);
+    }
+    if (byFolder.size <= 1) return [{ title: "All videos", videos }];
+    return [...byFolder.entries()].map(([title, list]) => ({ title, videos: list }));
   }
 
   emptyState() {

@@ -59,7 +59,8 @@ export function buildControls(player) {
   const bottom = h("div", { class: "pbar bottom" }, seek, h("div", { class: "row", style: { flexWrap: "nowrap" } }, playBtn, prevBtn, nextBtn, volume, time, h("span", { class: "grow" }), speedBtn, subsCtrl, bottomAudioCtrl(player), pipBtn, shotBtn, fsBtn));
 
   const shield = h("div", { class: "stage-shield", onclick: (event) => { if (event.target === shield) player.togglePlay(); }, ondblclick: (event) => { if (event.target === shield) player.toggleFullscreen(); } });
-  const el = h("div", { class: "player" }, video, h("div", { class: "subs-layer" }, subsText), shield, center, top, bottom, sidebar);
+  const stage = h("div", { class: "stage" }, video, h("div", { class: "subs-layer" }, subsText), shield, center, top, bottom);
+  const el = h("div", { class: "player" }, stage, sidebar);
   player.root.append(el);
   bindSeek(player, seek, { buffered, pending, played, handle, preview, previewFrame, previewTime });
   return { el, subsText, center, modeChip, sidebar, sidebarList, titleText, titleMeta, audioBtn, subsBtn, sidebarToggle, playBtn, prevBtn, nextBtn, volumeIcon, volumeSlider, timeNow, timeTotal, speedBtn, subsCtrl, fsBtn, seek: { el: seek, buffered, pending, played, handle, preview, previewFrame, previewTime } };

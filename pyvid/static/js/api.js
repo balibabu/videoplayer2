@@ -50,11 +50,13 @@ function supports(types, probe) {
 export function capabilities() {
   const video = document.createElement("video");
   const mse = window.MediaSource && typeof MediaSource.isTypeSupported === "function" ? (type) => (MediaSource.isTypeSupported(type) ? "probably" : "") : () => "";
+  const canPlay = (type) => video.canPlayType(type);
   const direct = {};
   const stream = {};
   for (const [key, types] of Object.entries(MIME_TYPES)) {
-    direct[key] = supports(types, (type) => video.canPlayType(type));
-    stream[key] = direct[key] || supports(types, mse);
+    direct[key] = supports(types, canPlay);
+    const mp4Types = types.filter((type) => type.startsWith("video/mp4") || type.startsWith("audio/mp4"));
+    stream[key] = supports(mp4Types, mse) || supports(mp4Types, canPlay);
   }
   return { direct, mse: stream };
 }
