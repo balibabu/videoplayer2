@@ -43,7 +43,7 @@ Transcoded streams are delivered as HLS via [hls.js](https://github.com/video-de
 
 **Player**
 - Keyboard shortcuts, double-click fullscreen, picture-in-picture, playback speed, frame stepping, snapshot
-- "Up next" sidebar with the rest of the folder and autoplay with countdown
+- "Up next" sidebar with the rest of the folder (tucks away while fullscreen) and autoplay with countdown
 - Audio track selection, volume and speed remembered
 - **Volume boost up to 200 %** like VLC: anything above 100 % is amplified through the Web Audio API, with the speaker icon and slider turning amber while boosted
 - Auto-hiding controls, mobile-friendly touch seeking

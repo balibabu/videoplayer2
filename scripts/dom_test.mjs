@@ -212,6 +212,18 @@ check(playerEl.classList.contains("sidebar-closed") && localSettings().sidebar =
 document.querySelector(".pbar.top button[aria-label='Toggle sidebar']").click();
 await sleep(50);
 check(!playerEl.classList.contains("sidebar-closed"), "top-bar toggle reopens it");
+let fullscreenEl = null;
+Object.defineProperty(window.document, "fullscreenElement", { configurable: true, get: () => fullscreenEl });
+const fullscreenTo = async (el) => {
+  fullscreenEl = el;
+  document.dispatchEvent(new window.Event("fullscreenchange"));
+  await sleep(50);
+};
+await fullscreenTo(document.documentElement);
+check(playerEl.classList.contains("sidebar-closed"), "entering fullscreen closes the sidebar");
+check(document.querySelector(".pbar.top button[aria-label='Toggle sidebar']").style.display === "none", "sidebar toggle is hidden in fullscreen");
+await fullscreenTo(null);
+check(!playerEl.classList.contains("sidebar-closed"), "leaving fullscreen brings the sidebar back");
 
 console.log("[player transcode]");
 window.location.hash = `#/play/${ogv.id}`;

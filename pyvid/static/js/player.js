@@ -54,6 +54,7 @@ export class PlayerView {
     document.body.classList.add("mode-player");
     this.refs = buildControls(this);
     this.applyVolume();
+    this.syncSidebar();
     try {
       this.detail = await api.get(`/api/videos/${this.id}`);
       if (this.destroyed) return;
@@ -64,7 +65,6 @@ export class PlayerView {
       renderCenter(this);
       return;
     }
-    this.refs.el.classList.toggle("sidebar-closed", !this.sidebarWanted());
     renderTitle(this);
     this.bindVideo();
     this.bindActivity();
@@ -454,7 +454,7 @@ export class PlayerView {
   }
 
   toggleFullscreen() {
-    if (this.isFullscreen()) document.exitFullscreen();
+    if (this.isFullscreen()) document.exitFullscreen().catch(() => {});
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
   }
 
@@ -468,9 +468,13 @@ export class PlayerView {
     return settings.local.sidebar ?? Boolean(settings.server.sidebar);
   }
 
+  syncSidebar() {
+    if (!this.refs) return;
+    this.refs.el.classList.toggle("sidebar-closed", this.isFullscreen() ? true : !this.sidebarWanted());
+  }
+
   toggleSidebar(force) {
     const closed = force === false ? true : force === true ? false : !this.refs.el.classList.contains("sidebar-closed");
-    this.refs.el.classList.toggle("sidebar-closed", closed);
     updateLocal({ sidebar: !closed });
   }
 
@@ -684,7 +688,10 @@ export class PlayerView {
       this.centerState = { kind: "error", message: "The browser reported a media error." };
       renderCenter(this);
     });
-    const onFullscreen = () => updateControls(this);
+    const onFullscreen = () => {
+      this.syncSidebar();
+      updateControls(this);
+    };
     document.addEventListener("fullscreenchange", onFullscreen);
     this.cleanup.push(() => document.removeEventListener("fullscreenchange", onFullscreen));
     this.startTimer("save", () => {
@@ -788,7 +795,7 @@ export class PlayerView {
   applySettings() {
     if (!this.refs) return;
     this.refs.el.classList.toggle("native-subs", settings.server.subtitle_render !== "custom");
-    this.refs.el.classList.toggle("sidebar-closed", !this.sidebarWanted());
+    this.syncSidebar();
     if (this.currentSub) selectSubtitle(this, this.currentSub, true);
     if (settings.local.speed !== this.video.playbackRate) this.video.playbackRate = settings.local.speed;
   }

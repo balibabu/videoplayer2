@@ -232,14 +232,18 @@ const openLive = await page.locator(".player").evaluate((el) => el.classList.con
 check(!openLive && (await stageWidth()) === 1100, `switch on reopens it (${await stageWidth()}px)`);
 await page.locator(".modal .icon-btn").click();
 await wait(200);
-await page.locator(".pbar.top button[aria-label='Toggle sidebar']").click();
-await wait(400);
 await page.screenshot({ path: SHOTS + "/player-sidebar.png" });
 await page.keyboard.press("f");
 await wait(500);
 const fullscreen = await page.evaluate(() => Boolean(document.fullscreenElement));
 check(fullscreen, "F enters fullscreen");
+const fsSidebar = await page.evaluate(() => ({ closed: document.querySelector(".player").classList.contains("sidebar-closed"), toggle: document.querySelector("button[aria-label='Toggle sidebar']").style.display, stage: Math.round(document.querySelector(".stage").getBoundingClientRect().width) }));
+check(fsSidebar.closed && fsSidebar.toggle === "none" && fsSidebar.stage === 1440, `sidebar tucks away in fullscreen (${JSON.stringify(fsSidebar)})`);
 await page.keyboard.press("f");
+await wait(500);
+const restoredSidebar = await page.evaluate(() => ({ closed: document.querySelector(".player").classList.contains("sidebar-closed"), toggle: document.querySelector("button[aria-label='Toggle sidebar']").style.display, stage: Math.round(document.querySelector(".stage").getBoundingClientRect().width) }));
+check(!restoredSidebar.closed && restoredSidebar.toggle === "" && restoredSidebar.stage === 1100, `sidebar returns after fullscreen (${JSON.stringify(restoredSidebar)})`);
+check(await page.evaluate(() => Boolean(document.fullscreenElement)) === false, "F leaves fullscreen");
 
 console.log("[focus release]");
 const fsButton = page.locator(".pbar.bottom button[aria-label='Fullscreen (F)']");

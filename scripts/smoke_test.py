@@ -99,6 +99,10 @@ def main() -> int:
     base = args.base
     code, _h, system = request(base, "GET", "/api/system")
     check(code == 200 and system["ffmpeg"], "system reports ffmpeg")
+    code, headers, script = request(base, "GET", "/static/js/player.js", raw=True)
+    check(code == 200 and headers.get("cache-control") == "no-cache" and b"toggleFullscreen" in script, "static scripts are revalidated on every load")
+    code, headers, _b = request(base, "GET", "/static/js/player.js", headers={"If-None-Match": headers.get("etag", "")}, raw=True)
+    check(code == 304 and headers.get("cache-control") == "no-cache", "static 304 responses carry the same policy")
     code, _h, library = request(base, "GET", "/api/library")
     videos = library["videos"]
     check(len(videos) >= 9, f"library has {len(videos)} videos")

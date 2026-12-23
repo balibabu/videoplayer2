@@ -176,6 +176,7 @@ export function updateControls(player) {
   refs.prevBtn.disabled = !player.detail.prev;
   refs.nextBtn.disabled = !player.detail.next;
   replaceIcon(refs.fsBtn, player.isFullscreen() ? "exitFullscreen" : "fullscreen");
+  refs.sidebarToggle.style.display = player.isFullscreen() ? "none" : "";
   const chip = player.chipState();
   refs.modeChip.className = `mode-chip ${chip.kind}`;
   refs.modeChip.style.display = chip.text ? "" : "none";

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import threading
 import time
@@ -8,10 +9,11 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.concurrency import run_in_threadpool
+from starlette.types import Scope
 
 from . import __version__
 from . import ffmpeg as ff
@@ -64,6 +66,13 @@ def has_tk() -> bool:
         return True
     except Exception:
         return False
+
+
+class RevalidatedStaticFiles(StaticFiles):
+    def file_response(self, full_path: Path, stat_result: os.stat_result, scope: Scope, status_code: int = 200) -> Response:
+        response = super().file_response(full_path, stat_result, scope, status_code)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def pick_folder_dialog() -> str | None:
@@ -145,7 +154,7 @@ def create_app(ctx: Context, auth: Auth | None = None) -> FastAPI:
             prober.shutdown()
 
     app = FastAPI(title="pyvid", version=__version__, lifespan=lifespan, docs_url=None, redoc_url=None)
-    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    app.mount("/static", RevalidatedStaticFiles(directory=str(STATIC_DIR)), name="static")
     if auth is not None:
         app.add_middleware(BasicAuthMiddleware, auth=auth)
 
