@@ -176,7 +176,7 @@ export function updateControls(player) {
   refs.prevBtn.disabled = !player.detail.prev;
   refs.nextBtn.disabled = !player.detail.next;
   replaceIcon(refs.fsBtn, player.isFullscreen() ? "exitFullscreen" : "fullscreen");
-  refs.sidebarToggle.style.display = player.isFullscreen() ? "none" : "";
+  refs.sidebarToggle.style.display = player.isFullscreen() || !settings.server.sidebar ? "none" : "";
   const chip = player.chipState();
   refs.modeChip.className = `mode-chip ${chip.kind}`;
   refs.modeChip.style.display = chip.text ? "" : "none";
@@ -237,7 +237,7 @@ export function renderCenter(player) {
     const next = state.next;
     refs.center.append(h("div", { class: "upnext" },
       next ? h("img", { src: thumbUrl(next), alt: "" }) : null,
-      h("div", { class: "text" }, h("small", {}, "Up next"), h("b", {}, next ? (next.episode || next.title) : "Nothing else in this folder"), h("div", { class: "row" }, h("button", { class: "btn primary sm", onclick: () => player.playNext() }, "Play now"), h("button", { class: "btn sm", onclick: () => player.cancelUpNext() }, "Cancel"), state.seconds ? h("span", { style: { color: "var(--muted)", fontSize: "13px" } }, `Playing in ${state.seconds}s`) : null))));
+      h("div", { class: "text" }, h("small", {}, "Up next"), h("b", {}, next ? (next.episode || next.title) : "Nothing else in this folder"), h("div", { class: "row" }, h("button", { class: "btn primary sm", onclick: () => player.playNext() }, "Play now"), h("button", { class: "btn sm", onclick: () => player.cancelUpNext() }, "Cancel"), state.seconds ? h("span", { class: "countdown", style: { color: "var(--muted)", fontSize: "13px" } }, `Playing in ${state.seconds}s`) : null))));
   }
   const resume = state.resume && !player.video.ended ? h("div", { class: "resume" }, svg("clock"), `Resumed from ${fmtTime(state.resume)}`, h("button", { class: "btn sm", onclick: () => { state.resume = null; player.seekTo(0); renderCenter(player); } }, "Start over")) : null;
   if (resume) refs.center.append(resume);

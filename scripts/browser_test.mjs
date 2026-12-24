@@ -352,8 +352,8 @@ const page3 = await stale.newPage();
 await page3.goto(BASE + "/#/play/" + byName("Native Clip").id);
 await page3.waitForSelector(".player video", { timeout: 15000 });
 await wait(800);
-const staleState = await page3.evaluate(() => ({ closed: document.querySelector(".player").classList.contains("sidebar-closed"), stage: Math.round(document.querySelector(".stage").getBoundingClientRect().width) }));
-check(staleState.closed && staleState.stage === 1440, `switch off wins over a stale per-browser override (${JSON.stringify(staleState)})`);
+const staleState = await page3.evaluate(() => ({ closed: document.querySelector(".player").classList.contains("sidebar-closed"), stage: Math.round(document.querySelector(".stage").getBoundingClientRect().width), left: Math.round(document.querySelector(".stage").getBoundingClientRect().left), scrolled: document.querySelector(".player").scrollLeft }));
+check(staleState.closed && staleState.stage === 1440 && staleState.left === 0 && staleState.scrolled === 0, `switch off wins over a stale per-browser override and the stage is not panned (${JSON.stringify(staleState)})`);
 await stale.close();
 await putSettings({ sidebar: true });
 

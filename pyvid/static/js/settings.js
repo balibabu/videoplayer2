@@ -10,7 +10,7 @@ const SERVER_DEFAULTS = {
   subtitle_langs: ["en"],
   subtitle_size: "normal",
   subtitle_render: "custom",
-  sidebar: true,
+  sidebar: false,
 };
 
 const LOCAL_DEFAULTS = {

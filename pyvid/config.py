@@ -18,7 +18,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "subtitle_langs": ["en"],
     "subtitle_size": "normal",
     "subtitle_render": "custom",
-    "sidebar": True,
+    "sidebar": False,
 }
 
 
