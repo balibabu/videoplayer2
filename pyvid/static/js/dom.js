@@ -71,7 +71,7 @@ const ICONS = {
 
 export function svg(name) {
   const wrap = document.createElement("span");
-  wrap.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+  wrap.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">${ICONS[name] || ""}</svg>`;
   return wrap.firstChild;
 }
 

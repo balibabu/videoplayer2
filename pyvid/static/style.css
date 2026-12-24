@@ -184,6 +184,7 @@ body.mode-player .view { padding: 0; }
 .sysinfo b { color: var(--fg); font-weight: 500; word-break: break-all; }
 .folder-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .folder-item { display: flex; align-items: center; gap: 10px; padding: 9px 12px; background: var(--bg-3); border-radius: var(--radius-sm); }
+.folder-item > svg { flex: none; width: 18px; height: 18px; fill: var(--muted); }
 .folder-item .path { flex: 1; font-size: 13px; word-break: break-all; }
 .folder-item small { color: var(--muted); }
 .shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; font-size: 13px; }
@@ -239,6 +240,7 @@ body.mode-player .view { padding: 0; }
 .center .upnext small { color: var(--muted); display: block; font-size: 12px; margin-bottom: 2px; }
 .center .upnext b { display: block; font-size: 15px; margin-bottom: 12px; }
 .center .resume { position: absolute; left: 24px; bottom: 110px; display: flex; align-items: center; gap: 10px; background: rgba(20, 22, 28, 0.94); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); font-size: 13.5px; }
+.center .resume svg { flex: none; width: 16px; height: 16px; fill: var(--muted); }
 
 .pbar { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 16px; z-index: 5; transition: opacity 0.25s, transform 0.25s; }
 .pbar.top { top: 0; padding-top: 12px; padding-bottom: 24px; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent); }
